@@ -1,0 +1,122 @@
+#pragma once
+#include <string>
+#include <vector>
+
+using namespace std;
+
+const string RESET   = "\033[0m";
+const string RED     = "\033[31m";
+const string GREEN   = "\033[32m";
+const string YELLOW  = "\033[33m";
+const string BLUE    = "\033[34m";
+const string MAGENTA = "\033[35m";
+const string CYAN    = "\033[36m";
+const string BOLD    = "\033[1m";
+
+
+
+enum class HeroClass {
+    Warrior     = 1, // Воин: 16 HP, 4 урон, 3 ОД, блок щитом
+    Rogue       = 2, // Разбойник: 12 HP, 4 урон, 4 ОД, криты и уклонение
+    Mage        = 3, // Маг: 10 HP, 3 урон, 3 ОД, мощные заклинания
+    DarkKnight  = 4, // Чёрный рыцарь: двуручник, вампиризм, тёмная магия
+    Legionnaire = 5  // Легионер: гладиус и скутум, дротик, стена щитов
+};
+
+enum class FeatureType {
+    Empty = 0,
+    Door = 1,
+    Chest = 2,
+    Altar = 3,
+    Remains = 4,
+    Npc = 5
+};
+
+struct RoomFeature {
+    FeatureType type = FeatureType::Empty;
+    int targetRoom = -1;     // Для двери: индекс комнаты перехода
+    string dirLabel = "";    // Стрелка направления ("<-", "->", "/\\", "\\/")
+    bool locked = false;     // Для сундука: заперт ли на замок
+    bool used = false;       // Сундук открыт / останки обысканы / алтарь использован
+    int lootType = 0;        // 0=золото, 1=зелье HP, 2=бомбы, 3=снаряжение, 4=переносной алтарь
+    int altarMode = 0;       // 0=не настроен, 1=маяк ТП, 2=благословение силы (+урон), 3=источник жизни (лечение)
+};
+
+
+
+struct Hero {
+    string name = "Герой";
+    HeroClass hClass = HeroClass::Warrior;
+    float maxHp = 16;
+    float hp = 16;
+    float dmg = 4;
+    float heal = 10;
+    int maxAp = 3;
+    int ap = 3;
+    int potions = 5;
+    int tpScrolls = 0; // Свитки телепортации к торговцу
+
+    int maxMana = 6;
+    int mana = 6;
+    int manaPotions = 0;
+    int manaPotionBuys = 0; // На будущее для квестов
+
+
+    int gold = 0;
+    int goldSpent = 0;
+
+    int potionBuys = 0;
+    int armorBuys = 0;
+    int weaponBuys = 0;
+    int apBuys = 0;           // Счетчик покупок Амулета активности
+    bool hasUltimate = false; // Изучен ли классовый ультимативный навык
+    bool relicQuestAccepted = false;
+    int relicRoomIndex = -1;
+
+     // Квест спасения целительницы и верхняя галерея [Q]---[Q]---[Q]
+    int tpBuys = 0;
+    bool healerQuestAccepted = false;
+    bool healerSaved = false;
+    bool hasHealSpell = false;
+    int galleryStartIndex = -1;
+    bool metDeepEnemies = false; // Встречал ли игрок глубоких врагов замка
+    long long playTimeSeconds = 0; // Общее время игры на сохранении (в секундах)
+    int lockpicks = 0; // Отмычки для запертых замков
+    int bombs = 0;     // Бомбы для урона в бою
+    int portableAltars = 0; // Переносные алтари (награда от NPC для установки в пустую секцию)
+
+};
+
+struct Enemy {
+    string name;
+    float hp;
+    float maxHp;
+    float dmg;
+    int goldReward;
+    int dodgeChance = 0; // Шанс уклонения в % (для Призрака/Вампира)
+
+    Enemy(string enemyName = "", float enemyHp = 0, float enemyDmg = 0, int reward = 0, int dodge = 0) {
+        name = enemyName;
+        hp = enemyHp;
+        maxHp = enemyHp;
+        dmg = enemyDmg;
+        goldReward = reward;
+        dodgeChance = dodge;
+    }
+};
+
+struct Room {
+    string title;
+    string description;
+    bool isBossRoom;
+    bool cleared;
+    bool hasTrader;
+    bool discovered;
+    Enemy enemy;
+    float armorReward;
+    float armsReward;
+    vector<int> exits;
+    RoomFeature features[5];
+
+};
+    

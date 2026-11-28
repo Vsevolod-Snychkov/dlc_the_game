@@ -1,0 +1,5 @@
+build/
+.vscode/
+DarkLordCastle
+outDebug
+save_slot_*.txt
