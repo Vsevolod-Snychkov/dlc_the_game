@@ -43,6 +43,18 @@ int openPauseMenu(Hero& player, const vector<Room>& rooms, int currentRoom, int 
 void drawExplorableRoomScene(const Room& room, const Hero& player, int selectedSlot);
 void drawBattleArena(const Hero& player, const Enemy& enemy, int animState = 0, const string& popupText = "");
 void drawCompactMap(const vector<Room>& rooms, int currentRoomIndex);
+void drawHubMap(const vector<Room>& rooms, int currentRoomIndex);
+
+// Универсальное окно диалога с портретом, текстом и выбором ответа
+// Возвращает индекс выбранного варианта (0..N-1) или -1 при нажатии Esc
+int showDialog(
+    const string& speakerName,
+    const string& themeColor,
+    const vector<string>& portrait,
+    const vector<string>& speechLines,
+    const vector<string>& options,
+    const string& statusLine = ""
+);
 
 
 

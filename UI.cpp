@@ -61,103 +61,106 @@ string getRoomIcon(const vector<Room>& rooms, int idx, int currentRoomIndex) {
         return YELLOW + BOLD + "[R]" + RESET;
     }
 
-    if (rooms[idx].title == "Западная галерея" || rooms[idx].title == "Зал забытых статуй" || rooms[idx].title == "Обитель снов") {
+    if (rooms[idx].title == "Подъём в галерею" || rooms[idx].title == "Западная галерея" ||
+    rooms[idx].title == "Зал забытых статуй" || rooms[idx].title == "Обитель снов") {
     return CYAN + BOLD + "[+]" + RESET;
 }
+
 
 
     return "[ ]";
 }
 
-// Отрисовка ветвящейся схемы подземелья
-void drawMap(const vector<Room>& rooms, int currentRoomIndex) {
-    // Находим индекс босса (конец главной ветки)
-    int bossIndex = 0;
+vector<string> renderFloorGrid(const vector<Room>& rooms, int currentRoomIndex) {
+    int curFloor = rooms[currentRoomIndex].floor;
+    const int W = 11, H = 5;
+    int cellRoom[H][W];
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) cellRoom[y][x] = -1;
+
+    auto isConnected = [&](int rA, int rB) {
+        if (rA < 0 || rB < 0) return false;
+        if (!rooms[rA].discovered && !rooms[rB].discovered) return false;
+        bool aToB = false, bToA = false;
+        for (int ex : rooms[rA].exits) if (ex == rB) aToB = true;
+        for (int ex : rooms[rB].exits) if (ex == rA) bToA = true;
+        return aToB && bToA;
+    };
+
+    auto isRevealed = [&](int targetIdx) {
+        if (targetIdx < 0) return false;
+        if (rooms[targetIdx].discovered) return true;
+        for (size_t k = 0; k < rooms.size(); k++) {
+            if (rooms[k].discovered && isConnected(static_cast<int>(k), targetIdx)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+
+    int minY = H, maxY = 0;
     for (size_t i = 0; i < rooms.size(); i++) {
-        if (rooms[i].isBossRoom) {
-            bossIndex = static_cast<int>(i);
-            break;
+        if (rooms[i].floor != curFloor) continue;
+        int gx = rooms[i].gridX, gy = rooms[i].gridY;
+        if (gx >= 0 && gx < W && gy >= 0 && gy < H) {
+            cellRoom[gy][gx] = static_cast<int>(i);
+            if (isRevealed(static_cast<int>(i))) {
+                minY = std::min(minY, gy);
+                maxY = std::max(maxY, gy);
+            }
         }
     }
+    if (minY > maxY) { minY = 0; maxY = H - 1; }
 
-    cout << YELLOW << "СХЕМА ПОДЗЕМЕЛЬЯ:" << RESET << endl << endl;
+       
 
-        // 0. Верхний ярус: [R] над 2-й комнатой и [+]---[+]---[+] над 3-й комнатой
-int n = static_cast<int>(rooms.size());
-bool hasR = (n >= 4 && rooms[n - 4].discovered && rooms[n - 4].title == "Запечатанное святилище");
-bool hasQ = (n >= 3 && rooms[n - 3].discovered && rooms[n - 3].title == "Западная галерея");
 
-if (hasR || hasQ) {
-    // Первая строка верхнего яруса (сами комнаты)
-    cout << "        ";
-    cout << (hasR ? getRoomIcon(rooms, n - 4, currentRoomIndex) : "   ");
-    cout << "   ";
-    if (hasQ) {
-        cout << getRoomIcon(rooms, n - 3, currentRoomIndex) << "---"
-             << getRoomIcon(rooms, n - 2, currentRoomIndex) << "---"
-             << getRoomIcon(rooms, n - 1, currentRoomIndex);
+    vector<string> lines;
+    for (int y = minY; y <= maxY; y++) {
+        string rowStr = "";
+        for (int x = 0; x < W; x++) {
+            int rIdx = cellRoom[y][x];
+            rowStr += isRevealed(rIdx) ? getRoomIcon(rooms, rIdx, currentRoomIndex) : "   ";
+            if (x + 1 < W) {
+                rowStr += isConnected(rIdx, cellRoom[y][x + 1]) ? "---" : "   ";
+            }
+        }
+        lines.push_back(rowStr);
+
+        if (y < maxY) {
+            string connStr = "";
+            for (int x = 0; x < W; x++) {
+                connStr += isConnected(cellRoom[y][x], cellRoom[y + 1][x]) ? " | " : "   ";
+                if (x + 1 < W) {
+                    bool diagUp   = isConnected(cellRoom[y + 1][x], cellRoom[y][x + 1]);
+                    bool diagDown = isConnected(cellRoom[y][x], cellRoom[y + 1][x + 1]);
+                    if (diagUp && diagDown) connStr += " X ";
+                    else if (diagUp)        connStr += " / ";
+                    else if (diagDown)      connStr += " \\ ";
+                    else                    connStr += "   ";
+                }
+            }
+            lines.push_back(connStr);
+        }
+
     }
-    cout << endl;
-
-    // Вторая строка верхнего яруса (вертикальные переходы | вниз к главной ветке)
-    cout << "         " << (hasR ? "|" : " ") << "     " << (hasQ ? "|" : " ") << endl;
+    return lines;
 }
 
 
-
-    // 1. Рисуем главную ветку (от входа 0 до босса bossIndex)
-    cout << "  ";
-    for (int i = 0; i <= bossIndex; i++) {
-        cout << getRoomIcon(rooms, i, currentRoomIndex);
-        if (i < bossIndex) {
-            cout << "---";
-        }
+void drawMap(const vector<Room>& rooms, int currentRoomIndex) {
+    cout << YELLOW << "СХЕМА ЭТАЖА " << rooms[currentRoomIndex].floor << ":" << RESET << endl << endl;
+    for (const string& line : renderFloorGrid(rooms, currentRoomIndex)) {
+        cout << "  " << line << endl;
     }
-    cout << endl;
-
-    // 2. Рисуем соединения к боковым ответвлениям (все комнаты после bossIndex)
-    cout << "  ";
-    for (int i = 0; i <= bossIndex; i++) {
-        int branchRoom = -1;
-        for (int exitIdx : rooms[i].exits) {
-            if (exitIdx > bossIndex) {
-                branchRoom = exitIdx;
-                break;
-            }
-        }
-        if (branchRoom != -1) {
-            cout << " |    ";
-        } else {
-            cout << "      ";
-        }
-    }
-    cout << endl;
-
-    // 3. Рисуем сами боковые комнаты (ветки)
-    cout << "  ";
-    for (int i = 0; i <= bossIndex; i++) {
-        int branchRoom = -1;
-        for (int exitIdx : rooms[i].exits) {
-            if (exitIdx > bossIndex) {
-                branchRoom = exitIdx;
-                break;
-            }
-        }
-        if (branchRoom != -1) {
-            cout << getRoomIcon(rooms, branchRoom, currentRoomIndex) << "   ";
-        } else {
-            cout << "      ";
-        }
-    }
-    cout << endl << endl;
-
-    cout << "  (" << CYAN << "#" << RESET << " - вы, "
-         << YELLOW << "T" << RESET << " - торговец, "
-         << GREEN << "x" << RESET << " - зачищено, "
-         << MAGENTA << "B" << RESET << " - босс, "
-         << "? - туман войны)" << endl;
+    cout << endl << "  (" << CYAN << "#" << RESET << " вы, "
+         << YELLOW << "T" << RESET << " торговец, "
+         << GREEN << "x" << RESET << " зачищено, "
+         << MAGENTA << "B" << RESET << " босс, ? туман)" << endl;
     cout << "==========================================================================" << endl;
 }
+
 
  // Отдельное окно подробной карты подземелья
 void openMapWindow(const vector<Room>& rooms, int currentRoomIndex) {
@@ -667,16 +670,27 @@ void drawExplorableRoomScene(const Room& room, const Hero& player, int selectedS
     for (int i = 0; i < 5; i++) {
         const RoomFeature& f = room.features[i];
         if (f.type == FeatureType::Door) {
-            slotColors[i] = YELLOW;
-            string arr = f.dirLabel.empty() ? "->" : f.dirLabel;
-            if (arr.size() == 1) arr += " ";
-            wallArt[i] = {
-                "    .--------.      ",
-                "   /          \\     ",
-                "  |   [ " + arr + " ]   |    ",
-                "  |   |    |   |    ",
-                "__|___|____|___|____"
-            };
+            if (f.locked) {
+                slotColors[i] = RED + BOLD;
+                wallArt[i] = {
+                    "    .--------.      ",
+                    "   /  |    |  \\     ",
+                    "  | ==[####]== |    ",
+                    "  |   |    |   |    ",
+                    "__|___|____|___|____"
+                };
+            } else {
+                slotColors[i] = YELLOW;
+                string arr = f.dirLabel.empty() ? "->" : f.dirLabel;
+                if (arr.size() == 1) arr += " ";
+                wallArt[i] = {
+                    "    .--------.      ",
+                    "   /          \\     ",
+                    "  |   [ " + arr + " ]   |    ",
+                    "  |   |    |   |    ",
+                    "__|___|____|___|____"
+                };
+            }
         } else if (f.type == FeatureType::Chest) {
             slotColors[i] = f.used ? "" : (f.locked ? RED : YELLOW);
             if (f.used) {
@@ -687,7 +701,7 @@ void drawExplorableRoomScene(const Room& room, const Hero& player, int selectedS
             }
         } else if (f.type == FeatureType::Altar) {
             slotColors[i] = (f.altarMode > 0) ? (MAGENTA + BOLD) : BLUE;
-            string rune = (f.altarMode == 1) ? "[M]" : (f.altarMode == 2 ? "[+]" : (f.altarMode == 3 ? "[♥]" : "[?]"));
+            string rune = (f.altarMode == 1) ? "[M]" : (f.altarMode == 2 ? "[+]" : (f.altarMode == 3 ? "[H]" : "[?]"));
             wallArt[i] = { "        / \\         ", "       ( * )        ", "       .-'-.        ", "      | " + rune + " |       ", "______|_____|_______" };
         } else if (f.type == FeatureType::Remains) {
             slotColors[i] = f.used ? "" : RED;
@@ -699,7 +713,7 @@ void drawExplorableRoomScene(const Room& room, const Hero& player, int selectedS
             wallArt[i] = { "                    ", "                    ", "                    ", "                    ", "____________________" };
         }
     }
-        string topHeader = "";
+    string topHeader = "";
     for (int i = 0; i < 5; i++) {
         string mark = (i == selectedSlot) ? (CYAN + BOLD + "======[ " + to_string(i + 1) + " ▼ ]=======" + RESET)
                                           : (CYAN + "=======[ " + to_string(i + 1) + " ]========" + RESET);
@@ -711,73 +725,67 @@ void drawExplorableRoomScene(const Room& room, const Hero& player, int selectedS
     for (int row = 0; row < 5; row++) {
         string line = "";
         for (int col = 0; col < 5; col++) {
+            string cell = wallArt[col][row];
+            int vis = getVisibleLength(cell);
+            if (vis < 20) cell += string(20 - vis, (row == 4 ? '_' : ' '));
             string c = (col == selectedSlot) ? (CYAN + BOLD) : slotColors[col];
-            line += c + wallArt[col][row] + RESET;
+            line += c + cell + RESET;
         }
         printCentered(CYAN + "||    |" + RESET + line + CYAN + "|    ||" + RESET);
     }
 
     auto heroArt = getHeroExplorationArt(player.hClass);
     string hCol = getClassColor(player.hClass);
-    int leftOffset = 4 + selectedSlot * 20; // Сдвигаем фигурку героя ровно под выбранную секцию
+    int leftOffset = 4 + selectedSlot * 20;
 
     for (int r = 0; r < 11; r++) {
-        string floorRow(108, ' ');
-        if (r == 10) floorRow = string(108, '_');
-
         string leftWall  = (r < 3) ? (string(2 - r, ' ') + "/" + string(r, ' ')) : "   ";
         string rightWall = (r < 3) ? (string(r, ' ') + "\\" + string(2 - r, ' ')) : "   ";
+        int innerWidth = 108;
+        int curLeft = leftOffset;
+
         if (r == 9)  { leftWall = "\\  "; rightWall = "  /"; }
-        if (r == 10) { leftWall = " \\_"; rightWall = "_/ "; floorRow = string(106, '_'); }
+        if (r == 10) { leftWall = " \\_"; rightWall = "_/ "; innerWidth = 106; curLeft = std::max(0, leftOffset - 1); }
 
         int artW = getVisibleLength(heroArt[r]);
-        int padR = std::max(0, 108 - leftOffset - artW);
-        if (r == 10) padR = std::max(0, 106 - leftOffset - artW);
+        int padR = std::max(0, innerWidth - curLeft - artW);
+        char fillChar = (r == 10) ? '_' : ' ';
 
-        string fillChar = (r == 10) ? "_" : " ";
-        string inner = string(leftOffset, fillChar[0]) + hCol + heroArt[r] + RESET + CYAN + string(padR, fillChar[0]) + RESET;
+        string inner = string(curLeft, fillChar) + hCol + heroArt[r] + RESET + CYAN + string(padR, fillChar) + RESET;
         printCentered(CYAN + "||" + leftWall + RESET + inner + CYAN + rightWall + "||" + RESET);
     }
     printCentered(CYAN + "\\\\==============================================================================================================//" + RESET);
 }
 
 
+
+
+
 void drawCompactMap(const vector<Room>& rooms, int currentRoomIndex) {
-    int bossIndex = 0;
-    for (size_t i = 0; i < rooms.size(); i++) {
-        if (rooms[i].isBossRoom) { bossIndex = (int)i; break; }
-    }
     auto boxLine = [](const string& content) {
-        int vis = getVisibleLength(content);
-        int pad = std::max(0, 84 - vis);
+        int pad = std::max(0, 84 - getVisibleLength(content));
         printCentered(CYAN + "||  " + RESET + content + string(pad, ' ') + CYAN + "||" + RESET);
     };
-
-    int n = (int)rooms.size();
-    bool hasR = (n >= 4 && rooms[n - 4].discovered && rooms[n - 4].title == "Запечатанное святилище");
-    bool hasQ = (n >= 3 && rooms[n - 3].discovered && rooms[n - 3].title == "Западная галерея");
-    if (hasR || hasQ) {
-        string topR = "      " + (hasR ? getRoomIcon(rooms, n - 4, currentRoomIndex) : "   ") + "   ";
-        if (hasQ) topR += getRoomIcon(rooms, n - 3, currentRoomIndex) + "---" + getRoomIcon(rooms, n - 2, currentRoomIndex) + "---" + getRoomIcon(rooms, n - 1, currentRoomIndex);
-        boxLine(topR);
-        boxLine(string("       ") + (hasR ? "|" : " ") + "     " + (hasQ ? "|" : " "));
+    for (const string& line : renderFloorGrid(rooms, currentRoomIndex)) {
+        boxLine(line);
     }
-
-    string mainL = "", connL = "", brL = "";
-    for (int i = 0; i <= bossIndex; i++) {
-        mainL += getRoomIcon(rooms, i, currentRoomIndex) + (i < bossIndex ? "---" : "");
-        int br = -1;
-        for (int ex : rooms[i].exits) if (ex > bossIndex) { br = ex; break; }
-        connL += (br != -1) ? " |    " : "      ";
-        brL   += (br != -1) ? (getRoomIcon(rooms, br, currentRoomIndex) + "   ") : "      ";
-    }
-    boxLine(mainL);
-    boxLine(connL);
-    boxLine(brL);
     boxLine("Локация: " + CYAN + BOLD + rooms[currentRoomIndex].title + RESET + "  (" + CYAN + "#" + RESET + " вы, " + GREEN + "x" + RESET + " зачищено, " + MAGENTA + "B" + RESET + " босс)");
 }
 
-
+void drawHubMap(const vector<Room>& rooms, int currentRoomIndex) {
+    cout << endl;
+    printCentered(CYAN + "//================================= [ КАРТА ПОДЗЕМЕЛЬЯ ] =================================\\\\" + RESET);
+    auto boxLine = [](const string& content) {
+        int pad = std::max(0, 86 - getVisibleLength(content));
+        printCentered(CYAN + "||  " + RESET + content + string(pad, ' ') + CYAN + "  ||" + RESET);
+    };
+    for (const string& line : renderFloorGrid(rooms, currentRoomIndex)) {
+        boxLine(line);
+    }
+    boxLine("(" + CYAN + "#" + RESET + " вы, " + YELLOW + "T" + RESET + " торговец, " + GREEN + "x" + RESET + " зачищено, " + MAGENTA + "B" + RESET + " босс, ? туман)");
+    printCentered(CYAN + "\\\\========================================================================================//" + RESET);
+}
+    
 
 vector<string> getEnemyBattleArt(const string& name) {
     if (name == "Гоблин") return {
@@ -885,12 +893,104 @@ void drawBattleArena(const Hero& player, const Enemy& enemy, int animState, cons
         return "[" + col + string(f, '#') + RESET + string(10 - f, '-') + "] " + to_string((int)std::max(0.0f, cur)) + "/" + to_string((int)mx);
     };
     string lStat = "HP: " + miniBar(player.hp, player.maxHp, GREEN) + " | ОД: " + CYAN + BOLD + to_string(player.ap) + "/" + to_string(player.maxAp) + RESET;
-    if (classUsesMana(player.hClass)) lStat += " | MP: " + BLUE + BOLD + to_string(player.mana) + "/" + to_string(player.maxMana) + RESET;
+    if (player.maxMana > 0) lStat += " | MP: " + BLUE + BOLD + to_string(player.mana) + "/" + to_string(player.maxMana) + RESET;
     string rStat = "HP: " + miniBar(enemy.hp, enemy.maxHp, RED);
     int sPad = std::max(2, 82 - getVisibleLength(lStat) - getVisibleLength(rStat));
     printCentered(CYAN + "||  " + RESET + lStat + string(sPad, ' ') + rStat + CYAN + "  ||" + RESET);
     printCentered(CYAN + "||======================================================================================||" + RESET);
 }
+
+int showDialog(
+    const string& speakerName,
+    const string& themeColor,
+    const vector<string>& portrait,
+    const vector<string>& speechLines,
+    const vector<string>& options,
+    const string& statusLine
+) {
+    int sel = 0;
+    int total = static_cast<int>(options.size());
+    if (total == 0) return -1;
+
+    clearScreen();
+    while (true) {
+        cout << "\033[H\033[?25l";
+        printCentered(themeColor + "//===============================================================================\\\\" + RESET);
+
+        // Заголовок с именем говорящего
+        string header = "[ " + BOLD + speakerName + RESET + themeColor + " ]";
+        int hPad = std::max(0, 81 - getVisibleLength(header));
+        int hLeft = hPad / 2, hRight = hPad - hLeft;
+        printCentered(themeColor + "||" + string(hLeft, ' ') + header + string(hRight, ' ') + "||" + RESET);
+        printCentered(themeColor + "||                                                                               ||" + RESET);
+
+        // Портрет говорящего по центру
+        for (const string& pLine : portrait) {
+            int pPad = std::max(0, 81 - getVisibleLength(pLine));
+            int pLeft = pPad / 2, pRight = pPad - pLeft;
+            printCentered(themeColor + "||" + RESET + string(pLeft, ' ') + themeColor + pLine + RESET + string(pRight, ' ') + themeColor + "||" + RESET);
+        }
+        printCentered(themeColor + "||                                                                               ||" + RESET);
+
+        // Блок текста реплики
+        printCentered(themeColor + "||" + RESET + "   +-------------------------------------------------------------------------+   " + themeColor + "||" + RESET);
+        for (const string& line : speechLines) {
+            int vis = getVisibleLength(line);
+            int spaces = std::max(0, 71 - vis);
+            printCentered(themeColor + "||" + RESET + "   | " + line + string(spaces, ' ') + " |   " + themeColor + "||" + RESET);
+        }
+        printCentered(themeColor + "||" + RESET + "   +-------------------------------------------------------------------------+   " + themeColor + "||" + RESET);
+        printCentered(themeColor + "||                                                                               ||" + RESET);
+        printCentered(themeColor + "\\\\===============================================================================//" + RESET);
+        cout << endl;
+
+        // Вычисляем ширину рамки вариантов ответа под самую длинную строку
+        int boxWidth = 44;
+        for (int i = 0; i < total; i++) {
+            string fullOpt = to_string(i + 1) + ". " + options[i];
+            boxWidth = std::max(boxWidth, getVisibleLength(fullOpt) + 12);
+        }
+        boxWidth = std::min(boxWidth, 82);
+
+        printCentered("┌" + string(boxWidth, '-') + "┐");
+        for (int i = 0; i < total; i++) {
+            string label = to_string(i + 1) + ". " + options[i];
+            bool active = (i == sel);
+            string row = active
+                ? ("│ " + themeColor + BOLD + "► [ " + label + " ]" + RESET)
+                : ("│     " + label);
+            int pad = std::max(0, boxWidth - getVisibleLength(row) + 1);
+            printCentered(row + string(pad, ' ') + "│");
+        }
+        printCentered("└" + string(boxWidth, '-') + "┘");
+
+        if (!statusLine.empty()) {
+            cout << endl;
+            printCentered(statusLine);
+        }
+        cout << endl;
+        printCentered(YELLOW + "Управление: [↑/↓] или [1-" + to_string(std::min(9, total)) + "] — выбор, [Enter] — подтвердить, [Esc] — выход" + RESET);
+        cout << "\033[J" << flush;
+
+        MenuKey k = readMenuKey();
+        if (k == MenuKey::Up)   { sel = (sel + total - 1) % total; continue; }
+        if (k == MenuKey::Down) { sel = (sel + 1) % total; continue; }
+        if (k == MenuKey::Escape) { cout << "\033[?25h"; return -1; }
+
+        if (k == MenuKey::Key1 && total >= 1) sel = 0;
+        else if (k == MenuKey::Key2 && total >= 2) sel = 1;
+        else if (k == MenuKey::Key3 && total >= 3) sel = 2;
+        else if (k == MenuKey::Key4 && total >= 4) sel = 3;
+        else if (k == MenuKey::Key5 && total >= 5) sel = 4;
+        else if (k == MenuKey::Key6 && total >= 6) sel = 5;
+        else if (k != MenuKey::Enter) continue;
+
+        cout << "\033[?25h";
+        return sel;
+    }
+}
+
+
 
 
 
@@ -1199,7 +1299,7 @@ ASCII-ПОРТРЕТЫ КЛАССОВ: ВОИН И МАГ
 
 // Чёрный рыцарь
 /*
-1.Удар(10% вампиризм)
+1.Удар(10% вампиризм)(2ОД)
 2.Тёмный щит (50% защита)(1MP)
 3.Тёмный клинок(+10%dmg, +5%crit)(4OM)
 4.Чёрная кровь(получает урон x1.5 и увеличивает атаку на полученный урон)(4ОД,4ОМ) - пропуск хода
@@ -1331,8 +1431,8 @@ ASCII-ПОРТРЕТ КЛАССА: ВОР
      /    _    \
     /____/\\____\
    //  |___\\|  \\
-   V   /_____()   V
-  ()   //   \\   ()
+  [ ]  /_____() [ ]
+       //   \\   
        ||   ||   
       _||   ||_
 
@@ -1354,6 +1454,67 @@ ASCII-ПОРТРЕТ КЛАССА: ВОР
  /   ||     || ||++|
 /____||    [=] [=]
      `'
+
+
+*/
+
+/*
+
+//==============================================================================================================\\
+||                                       [ ПЕРСОНАЖ И ИНВЕНТАРЬ ]                                               ||
+||                                                                                                              ||
+||   [ ЭКИПИРОВКА ]         [ ХАРАКТЕРИСТИКИ И УМЕНИЯ ]            [ СУМКА / БЫСТРЫЕ СЛОТЫ (2x3) ]              ||
+||                                                                                                              ||
+||    ____ ▼ ____           Имя: Артур [Чёрный рыцарь]             ____   ____    ____   ____    ____   ____    ||
+||   |           |          HP: 14/14 | MP: 4/4 | Урон: 4         |           |  |           |  |           |   ||
+||   |   [ОРЖ]   |          Защита: 0% | Уклонение: 0%            |    .-.    |  |    .-.    |  |  .-----.  |   ||
+||   |  Двуруч.  |                                                |   ( + )   |  |   ( * )   |  | (==[T]==) |   ||
+||   |           |          [ ПАССИВНОЕ УМЕНИЕ ]                  |   |HP |   |  |   |MP |   |  |  | ~ ~ |  |   ||
+||   |____   ____|          • Чёрная кровь (Ур. 1)                |____ x5 ___|  |____ x2 ___|  |____ x1 ___|   ||
+||                            (Вампиризм +10%, урон x1.5)                                                       ||
+||    ____   ____                                                  ____   ____    ____   ____    ____   ____    ||
+||   |           |          [ НАВЫКИ КЛАССА ]                     |           |  |           |  |           |   ||
+||   |   [БРН]   |          • Тёмный выпад (Ур. 1)                |     ,     |  |    _O     |  |           |   ||
+||   |  Кожаная  |          • Тёмный щит (Ур. 1)                  |   .---.   |  |   | |     |  |     X     |   ||
+||   |           |          • Тёмный клинок (Ур. 1)               |  (  *  )  |  |   |_L     |  |   Пусто   |   ||
+||   |____   ____|          • Жатва душ [Ульт: Закрыт]            |____ x3 ___|  |____ x1 ___|  |____   ____|   ||
+||                                                                                                              ||
+||    ____   ____       ____   ____                                                                             ||
+||   |           |     |           |        [ ВЫБРАНО: Оружие — Стальной двуручник ]                            ||
+||   |   [КЛ1]   |     |   [КЛ2]   |        Базовый урон: +4 ед. | Бонус крита: +0%                             ||
+||   |  Кольцо 1 |     |  Кольцо 2 |                                                                            ||
+||   |  (Пусто)  |     |  (Пусто)  |        [↑/↓/←/→] навигация по всем слотам                                  ||
+||   |____   ____|     |____   ____|        [Enter] использовать / снять | [M] карта | [Esc / I] закрыть        ||
+\\==============================================================================================================//
+
+
+*/
+
+/*
+
+//========================================================================================================================\\
+||                                            [ ПЕРСОНАЖ И ИНВЕНТАРЬ (8 СЛОТОВ) ]                                         ||
+||                                                                                                                        ||
+||   [ ЭКИПИРОВКА ]              [ ХАРАКТЕРИСТИКИ И УМЕНИЯ ]           [ СУМКА / БЫСТРЫЕ СЛОТЫ (2x4) ]                    ||
+||                                                                                                                        ||
+||   ____ ▼ ____   ____   ____   Имя: Артур [Чёрный рыцарь]          ____   ____   ____   ____   ____   ____   ____   ____||
+||  |           | |           |  HP: 14/14 | MP: 4/4 | Урон: 4      |           | |           | |           | |           ||
+||  |   [ОРЖ]   | |   [БРН]   |  Защита: 0% | Уклонение: 0%         |    .-.    | |    .-.    | |  .-----.  | |     ,     ||
+||  |  Двуруч.  | |  Кожаная  |                                     |   ( + )   | |   ( * )   | | (==[T]==) | |   .---.   ||
+||  |           | |           |  [ ПАССИВНОЕ УМЕНИЕ ]               |   |HP |   | |   |MP |   | |  | ~ ~ |  | |  (  *  )  ||
+||  |____   ____| |____   ____|  • Чёрная кровь (Ур. 1)             |____ x5 ___| |____ x2 ___| |____ x1 ___| |____ x3 ___||
+||                                 (Вампиризм +10%, урон x1.5)                                                            ||
+||   ____   ____   ____   ____                                       ____   ____   ____   ____   ____   ____   ____   ____||
+||  |           | |           |  [ НАВЫКИ КЛАССА ]                  |           | |           | |           | |           ||
+||  |   [КЛ1]   | |   [КЛ2]   |  • Тёмный выпад (Ур. 1)             |    _O     | |           | |           | |           ||
+||  |  Кольцо 1 | |  Кольцо 2 |  • Тёмный щит (Ур. 1)               |   | |     | |     X     | |     X     | |     X     ||
+||  |  (Пусто)  | |  (Пусто)  |  • Тёмный клинок (Ур. 1)            |   |_L     | |   Пусто   | |   Пусто   | |   Пусто   ||
+||  |____   ____| |____   ____|  • Жатва душ [Ульт: Закрыт]         |____ x1 ___| |____   ____| |____   ____| |____   ____||
+||                                                                                                                        ||
+||  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ||
+||  Выбрано: [ Оружие — Стальной двуручник ] — Базовый урон: +4 ед. | Бонус крита: +0%                                    ||
+||  Управление: [↑/↓/←/→] навигация (12 ячеек) | [Enter] применить / снять | [M] карта | [Esc / I] закрыть                ||
+\\========================================================================================================================//
 
 
 */

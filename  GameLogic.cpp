@@ -23,6 +23,7 @@ int openInventory(Hero& player, const vector<Room>& rooms, int currentRoomIndex,
         vector<string> art;
     };
     int sel = 0;
+    bool usedAnyPotion = false;
     string invMsg = CYAN + "Выберите ячейку [↑/↓/←/→] или [1-6], [Enter] — применить." + RESET;
     clearScreen();
 
@@ -50,7 +51,7 @@ int openInventory(Hero& player, const vector<Room>& rooms, int currentRoomIndex,
         while (slots.size() < 6)
             slots.push_back({"Пустая ячейка", "Свободное место в сумке.", "", 0, 0,
                 {"           ", "     X     ", "   Пусто   ", "           "}});
-                        cout << "\033[H\033[?25l";
+        cout << "\033[H\033[?25l";
         printCentered(CYAN + "//===============================================================================\\\\" + RESET);
         printCentered(CYAN + "||" + RESET + YELLOW + BOLD + "                                [ СУМКА ГЕРОЯ (2x3) ]                            " + RESET + CYAN + "||" + RESET);
         for (int row = 0; row < 2; row++) {
@@ -82,18 +83,18 @@ int openInventory(Hero& player, const vector<Room>& rooms, int currentRoomIndex,
         cout << endl;
         printCentered("Выбрано: [ " + slots[sel].color + BOLD + slots[sel].name + RESET + " ] — " + slots[sel].desc);
         printCentered("HP: " + GREEN + to_string((int)player.hp) + "/" + to_string((int)player.maxHp) + RESET
-            + (classUsesMana(player.hClass) ? (" | MP: " + BLUE + to_string(player.mana) + "/" + to_string(player.maxMana) + RESET) : "")
+            + (player.maxMana > 0 ? (" | MP: " + BLUE + to_string(player.mana) + "/" + to_string(player.maxMana) + RESET) : "")
             + " | Урон: " + YELLOW + to_string((int)player.dmg) + RESET + " | Золото: " + YELLOW + to_string(player.gold) + "g" + RESET);
         printCentered("──────────────────────────────────────────────────────────────────────────────────");
         printCentered(invMsg);
         printCentered("──────────────────────────────────────────────────────────────────────────────────");
         printCentered(YELLOW + "[↑/↓/←/→] выбор | [Enter] применить | [M] карта подземелья | [Esc/I] закрыть" + RESET);
         cout << "\033[J";
-                MenuKey k = readMenuKey();
+        MenuKey k = readMenuKey();
         if (k == MenuKey::Left)  { sel = (sel % 3 == 0) ? (sel + 2) : (sel - 1); continue; }
         if (k == MenuKey::Right) { sel = (sel % 3 == 2) ? (sel - 2) : (sel + 1); continue; }
         if (k == MenuKey::Up || k == MenuKey::Down) { sel = (sel + 3) % 6; continue; }
-        if (k == MenuKey::Escape || k == MenuKey::KeyI) { cout << "\033[?25h"; return 0; }
+        if (k == MenuKey::Escape || k == MenuKey::KeyI) { cout << "\033[?25h"; return usedAnyPotion ? 1 : 0; }
         if (k == MenuKey::KeyM) {
             cout << "\033[?25h"; openMapWindow(rooms, currentRoomIndex); clearScreen();
             invMsg = BLUE + "Вы сверились с картой подземелья." + RESET; continue;
@@ -106,12 +107,23 @@ int openInventory(Hero& player, const vector<Room>& rooms, int currentRoomIndex,
         if (code == 0) { invMsg = YELLOW + "Эта ячейка сумки пуста." + RESET; }
         else if (code == 1) {
             if (player.hp >= player.maxHp) invMsg = YELLOW + "Ваше здоровье уже на максимуме!" + RESET;
-            else { player.potions--; player.hp = std::min(player.maxHp, player.hp + healVal); cout << "\033[?25h"; return 1; }
-        } else if (code == 2) {
-            if (classUsesMana(player.hClass)) invMsg = YELLOW + "Вы не владеете магией! Это зелье пригодится для квестов." + RESET;
+            else {
+                player.potions--;
+                player.hp = std::min(player.maxHp, player.hp + healVal);
+                usedAnyPotion = true;
+                invMsg = GREEN + "Вы выпили лечебное зелье (+" + to_string(healVal) + " HP)!" + RESET;
+            }
+                } else if (code == 2) {
+            if (player.maxMana <= 0) invMsg = YELLOW + "У вас нет запаса маны! Это зелье пригодится для квестов." + RESET;
             else if (player.mana >= player.maxMana) invMsg = BLUE + "Ваша мана уже на максимуме!" + RESET;
-            else { player.manaPotions--; player.mana = std::min(player.maxMana, player.mana + manaVal); cout << "\033[?25h"; return 1; }
-                } else if (code == 3) {
+            else {
+                player.manaPotions--;
+                player.mana = std::min(player.maxMana, player.mana + manaVal);
+                usedAnyPotion = true;
+                invMsg = BLUE + "Вы выпили зелье маны (+" + to_string(manaVal) + " MP)!" + RESET;
+            }
+
+        } else if (code == 3) {
             if (inBattle) invMsg = RED + "Нельзя читать свиток телепортации прямо в бою!" + RESET;
             else { player.tpScrolls--; cout << "\033[?25h"; return 3; }
         } else if (code == 4) {
@@ -122,6 +134,7 @@ int openInventory(Hero& player, const vector<Room>& rooms, int currentRoomIndex,
         }
     }
 }
+
 
 
 
@@ -229,7 +242,7 @@ void openTrader(Hero& player) {
         if (k == MenuKey::Escape) { cout << "\033[?25h"; return; }
         if (k != MenuKey::Enter) continue;
 
-        if (slots[sel].empty) {
+                if (slots[sel].empty) {
             shopMessage = YELLOW + "Эта полка пока пуста." + RESET;
         } else if (player.gold < slots[sel].price) {
             shopMessage = RED + "Недостаточно золота! Нужно " + to_string(slots[sel].price) + " gold." + RESET;
@@ -237,20 +250,42 @@ void openTrader(Hero& player) {
             int p = slots[sel].price;
             player.gold -= p;
             player.goldSpent += p;
-            if (sel == 0) { player.potions++; player.potionBuys++; shopMessage = GREEN + "Куплено: Лечебное зелье (-" + to_string(p) + "g)!" + RESET; }
-            else if (sel == 1) { player.manaPotions++; player.manaPotionBuys++; shopMessage = BLUE + "Куплено: Зелье маны (-" + to_string(p) + "g)!" + RESET; }
-            else if (sel == 2) { player.tpScrolls++; player.tpBuys++; shopMessage = MAGENTA + "Куплено: Свиток телепортации (-" + to_string(p) + "g)!" + RESET; }
-            else if (sel == 3) { player.maxHp += 12; player.hp = player.maxHp; player.armorBuys++; shopMessage = GREEN + "Броня улучшена (+12 макс. HP), здоровье восстановлено!" + RESET; }
-            else if (sel == 4) { player.dmg += 3; player.weaponBuys++; shopMessage = YELLOW + "Оружие заточено (+3 к урону)!" + RESET; }
-            else if (sel == 5) { player.maxAp++; player.ap = player.maxAp; player.apBuys++;
-            if (classUsesMana(player.hClass)) { player.maxMana = player.maxAp * 2; player.mana = player.maxMana; }
-            shopMessage = CYAN + BOLD + "Амулет надет! Макс. ОД увеличены до " + to_string(player.maxAp) + "!" + RESET; } 
-            else if (sel == 6) { player.bombs++;shopMessage = RED + "Куплено: Бомба (-" + to_string(p) + "g)!" + RESET; }
-            else if (sel == 7) { player.lockpicks++;shopMessage = YELLOW + "Куплено: Отмычка (-" + to_string(p) + "g)!" + RESET;
-
-                player.maxAp++; player.ap = player.maxAp; player.apBuys++;
-                if (classUsesMana(player.hClass)) { player.maxMana = player.maxAp * 2; player.mana = player.maxMana; }
+            if (sel == 0) {
+                player.potions++;
+                player.potionBuys++;
+                shopMessage = GREEN + "Куплено: Лечебное зелье (-" + to_string(p) + "g)!" + RESET;
+            } else if (sel == 1) {
+                player.manaPotions++;
+                player.manaPotionBuys++;
+                shopMessage = BLUE + "Куплено: Зелье маны (-" + to_string(p) + "g)!" + RESET;
+            } else if (sel == 2) {
+                player.tpScrolls++;
+                player.tpBuys++;
+                shopMessage = MAGENTA + "Куплено: Свиток телепортации (-" + to_string(p) + "g)!" + RESET;
+            } else if (sel == 3) {
+                player.maxHp += 12;
+                player.hp = player.maxHp;
+                player.armorBuys++;
+                shopMessage = GREEN + "Броня улучшена (+12 макс. HP), здоровье восстановлено!" + RESET;
+            } else if (sel == 4) {
+                player.dmg += 3;
+                player.weaponBuys++;
+                shopMessage = YELLOW + "Оружие заточено (+3 к урону)!" + RESET;
+            } else if (sel == 5) {
+                player.maxAp++;
+                player.ap = player.maxAp;
+                player.apBuys++;
+                if (classUsesMana(player.hClass)) {
+                    player.maxMana = player.maxAp * 2;
+                    player.mana = player.maxMana;
+                }
                 shopMessage = CYAN + BOLD + "Амулет надет! Макс. ОД увеличены до " + to_string(player.maxAp) + "!" + RESET;
+            } else if (sel == 6) {
+                player.bombs++;
+                shopMessage = RED + "Куплено: Бомба (-" + to_string(p) + "g)!" + RESET;
+            } else if (sel == 7) {
+                player.lockpicks++;
+                shopMessage = YELLOW + "Куплено: Отмычка (-" + to_string(p) + "g)!" + RESET;
             }
         }
     }
@@ -269,16 +304,26 @@ void handleBattleVictory(const vector<Room>& rooms, int currentRoomIndex, Hero& 
     cout << GREEN << BOLD << "=== ПОБЕДА В БОЮ ===" << RESET << endl << endl;
     cout << "Вы сокрушили врага: " << BOLD << enemy.name << RESET << "!" << endl << endl;
     if (enemy.goldReward > 0) {
-        player.gold += enemy.goldReward;
-        cout << "Добыча: " << YELLOW << BOLD << "+" << enemy.goldReward << " gold" << RESET
+        int goldGain = enemy.goldReward;
+        if (player.hClass == HeroClass::Rogue && player.classPassive == 3) {
+            goldGain = std::max(goldGain + 1, (int)std::round(goldGain * 1.10f));
+        }
+        player.gold += goldGain;
+        cout << "Добыча: " << YELLOW << BOLD << "+" << goldGain << " gold" << RESET
              << " (Всего: " << YELLOW << player.gold << " gold" << RESET << ")" << endl;
     }
-     if (classUsesMana(player.hClass) && player.mana < player.maxMana) {
+    bool canRegenMana = (player.hClass == HeroClass::Mage)
+                     || (player.hClass == HeroClass::DarkKnight && player.classPassive == 4)
+                     || (player.maxMana > 0 && player.hClass != HeroClass::DarkKnight);
+    if (canRegenMana && player.mana < player.maxMana) {
         player.mana = std::min(player.maxMana, player.mana + 1);
         cout << "Восстановление маны: " << BLUE << BOLD << "+1 MP" << RESET
              << " (Текущая мана: " << BLUE << player.mana << "/" << player.maxMana << RESET << ")" << endl;
     }
 }
+
+    
+
 
     
 
@@ -394,11 +439,13 @@ bool startBattle(const vector<Room>& rooms, int currentRoomIndex, Hero& player, 
                 int hVal = (int)std::max(player.heal, std::round(player.maxHp * 0.35f));
                 if (player.hp >= player.maxHp) battleLog = YELLOW + "Здоровье уже на максимуме!" + RESET;
                 else { player.potions--; player.ap--; player.hp = std::min(player.maxHp, player.hp + hVal); battleLog = GREEN + "Выпито зелье здоровья (+" + to_string(hVal) + " HP)!" + RESET; }
-            } else if (chosenAction == 12) {
+            
+                } else if (chosenAction == 12) {
                 int mVal = std::max(3, (player.maxMana + 1) / 2);
-                if (!classUsesMana(player.hClass)) battleLog = YELLOW + "Вы не владеете магией!" + RESET;
+                if (player.maxMana <= 0) battleLog = YELLOW + "У вас нет запаса маны!" + RESET;
                 else if (player.mana >= player.maxMana) battleLog = BLUE + "Мана уже на максимуме!" + RESET;
                 else { player.manaPotions--; player.ap--; player.mana = std::min(player.maxMana, player.mana + mVal); battleLog = BLUE + "Выпито зелье маны (+" + to_string(mVal) + " MP)!" + RESET; }
+                
             } else if (chosenAction == 13) {
                 float bDmg = std::max(14.0f, std::round(player.dmg * 2.5f));
                 player.bombs--; player.ap--; enemy.hp -= bDmg;
@@ -414,8 +461,14 @@ bool startBattle(const vector<Room>& rooms, int currentRoomIndex, Hero& player, 
             
         }
         cout << "\033[?25h";
+
+        
                 if (enemy.hp <= 0) { handleBattleVictory(rooms, currentRoomIndex, player, enemy); return true; }
-        float inc = (ctx.shieldReduction > 0.0f) ? std::max(1.0f, std::round(enemy.dmg * (1.0f - ctx.shieldReduction))) : enemy.dmg;
+        float rawDmg = enemy.dmg;
+        if (player.hClass == HeroClass::DarkKnight && player.classPassive == 1) rawDmg *= 1.5f;
+        float totalMitigation = std::min(0.85f, ctx.shieldReduction + player.baseArmor);
+        float inc = (totalMitigation > 0.0f) ? std::max(1.0f, std::round(rawDmg * (1.0f - totalMitigation))) : std::round(rawDmg);
+
         if ((rand() % 100) < getHeroTotalDodge(player, ctx)) { playHitAnim(false, "УКЛОНЕНИЕ!"); battleLog = CYAN + "Вы уклонились от атаки врага!" + RESET; }
         else { player.hp -= inc; playHitAnim(false, "-" + to_string((int)inc) + "!"); battleLog = enemy.name + " наносит вам " + RED + to_string((int)inc) + RESET + " урона!"; }
         if (player.hp <= 0) { clearScreen(); drawMap(rooms, currentRoomIndex); cout << RED << BOLD << "      ВЫ ПОГИБЛИ В БОЮ!" << RESET << endl; return false; }

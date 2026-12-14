@@ -1,0 +1,6 @@
+game_subtitle=[ ЗАМОК ТЁМНОГО ПОВЕЛИТЕЛЯ ]
+menu_play=Играть
+menu_lang=Язык: Русский
+menu_exit=Выйти из игры
+menu_controls=Управление: [↑/↓]  [Enter] — подтвердить
+msg_exit_game=Вы вышли из игры.

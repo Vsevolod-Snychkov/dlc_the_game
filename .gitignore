@@ -1,5 +1,5 @@
-build/
-.vscode/
+game
 DarkLordCastle
 outDebug
-save_slot_*.txt
+build/
+settings.txt

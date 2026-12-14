@@ -1,0 +1,6 @@
+game_subtitle=[ DARK LORD CASTLE ]
+menu_play=Play
+menu_lang=Language: English
+menu_exit=Exit Game
+menu_controls=Controls: [↑/↓]  [Enter] — confirm
+msg_exit_game=You exited the game.

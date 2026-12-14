@@ -33,6 +33,15 @@ bool saveGame(int slotIndex, const Hero& player, const vector<Room>& rooms, int 
          << player.maxMana << " " << player.mana << " " << player.manaPotions << " " << player.manaPotionBuys << "\n"
          << player.galleryStartIndex << " " << player.metDeepEnemies << " " << player.playTimeSeconds << "\n"
          << player.lockpicks << " " << player.bombs << " " << player.portableAltars << "\n";
+         file << player.galleryDoorBlasted << " " << player.galleryDoorInspected << "\n";
+         file << player.stolenGoods << " " << player.fenceUnlocked << "\n";
+         file << player.stashPotions << " " << player.stashManaPotions << " " << player.stashTpScrolls << " "
+         << player.stashBombs << " " << player.stashLockpicks << " " << player.stashStolenGoods << "\n";
+         file << player.generalPassive << " " << player.classPassive << " "
+         << player.baseCrit << " " << player.baseAccuracy << " "
+         << player.baseDodge << " " << player.baseArmor << "\n";
+    
+
 
 
 
@@ -51,6 +60,7 @@ bool saveGame(int slotIndex, const Hero& player, const vector<Room>& rooms, int 
         file << r.title << "\n";
         file << r.description << "\n";
         file << r.isBossRoom << " " << r.cleared << " " << r.hasTrader << " " << r.discovered << "\n";
+        file << r.floor << " " << r.gridX << " " << r.gridY << "\n";
         file << r.armorReward << " " << r.armsReward << "\n";
 
                 // Данные врага в комнате (добавлен dodgeChance)
@@ -105,14 +115,13 @@ bool loadGame(int slotIndex, Hero& player, vector<Room>& rooms, int& currentRoom
          >> player.maxMana >> player.mana >> player.manaPotions >> player.manaPotionBuys
          >> player.galleryStartIndex >> player.metDeepEnemies >> player.playTimeSeconds
          >> player.lockpicks >> player.bombs >> player.portableAltars;
-
-
-
-
-
-
-
-
+         file >> player.galleryDoorBlasted >> player.galleryDoorInspected;
+         file >> player.stolenGoods >> player.fenceUnlocked;
+         file >> player.stashPotions >> player.stashManaPotions >> player.stashTpScrolls
+         >> player.stashBombs >> player.stashLockpicks >> player.stashStolenGoods;
+         file >> player.generalPassive >> player.classPassive
+         >> player.baseCrit >> player.baseAccuracy
+         >> player.baseDodge >> player.baseArmor;
 
 
 
@@ -127,6 +136,7 @@ bool loadGame(int slotIndex, Hero& player, vector<Room>& rooms, int& currentRoom
         getline(file, r.title);
         getline(file, r.description);
         file >> r.isBossRoom >> r.cleared >> r.hasTrader >> r.discovered;
+        file >> r.floor >> r.gridX >> r.gridY;
         file >> r.armorReward >> r.armsReward;
         file.ignore();
 
@@ -386,6 +396,7 @@ int selectProfileMenu(Hero& player, vector<Room>& rooms, int& currentRoom, bool&
             player = Hero();
             player.name = askHeroName();
             chooseHeroClass(player);
+            chooseHeroPassives(player);
             chooseStartingGift(player);
             isNewGame = true;
             cout << "\033[?25h";
@@ -438,20 +449,55 @@ int selectProfileMenu(Hero& player, vector<Room>& rooms, int& currentRoom, bool&
                 player = Hero();
                 player.name = askHeroName();
                 chooseHeroClass(player);
+                chooseHeroPassives(player);
                 chooseStartingGift(player);
                 isNewGame = true;
                 cout << "\033[?25h";
                 return choice;
-            } else if (subSel == 2) {
-                deleteSave(choice);
-                statusMsg = RED + "Профиль в слоте [" + to_string(choice) + "] удален." + RESET;
+                } else if (subSel == 2) {
+                int confirmSel = 0; // 0 = Отмена (безопасно по умолчанию), 1 = Удалить
+                clearScreen();
+                while (true) {
+                    cout << "\033[H\033[?25l" << endl << endl;
+                    printCentered(RED + BOLD + "╔════════════════════════════════════════════════════╗" + RESET);
+                    printCentered(RED + BOLD + "║         ПОДТВЕРЖДЕНИЕ УДАЛЕНИЯ ПРОФИЛЯ             ║" + RESET);
+                    printCentered(RED + BOLD + "╚════════════════════════════════════════════════════╝" + RESET);
+                    cout << endl;
+                    printCentered("Вы действительно хотите навсегда удалить героя " + YELLOW + BOLD + info.heroName + RESET + "?");
+                    cout << endl;
+
+                    string cNo  = (confirmSel == 0) ? (GREEN + BOLD + "► [ 1. Нет, оставить профиль ]" + RESET) : ("    1. Нет, оставить профиль");
+                    string cYes = (confirmSel == 1) ? (RED + BOLD + "► [ 2. Да, удалить навсегда ]" + RESET)  : ("    2. Да, удалить навсегда");
+
+                    printCentered("┌────────────────────────────────────────────────────┐");
+                    printCentered(cNo);
+                    printCentered(cYes);
+                    printCentered("└────────────────────────────────────────────────────┘");
+                    cout << endl;
+                    printCentered(YELLOW + "Управление: [↑/↓] или [1-2] — выбор, [Enter] — подтвердить, [Esc] — отмена" + RESET);
+
+                    MenuKey ck = readMenuKey();
+                    if (ck == MenuKey::Up || ck == MenuKey::Down) { confirmSel ^= 1; continue; }
+                    if (ck == MenuKey::Escape || ck == MenuKey::Key1) { confirmSel = 0; break; }
+                    if (ck == MenuKey::Key2) { confirmSel = 1; break; }
+                    if (ck == MenuKey::Enter) break;
+                }
+
+                if (confirmSel == 1) {
+                    deleteSave(choice);
+                    statusMsg = RED + "Профиль в слоте [" + to_string(choice) + "] удален." + RESET;
+                } else {
+                    statusMsg = GREEN + "Удаление профиля отменено." + RESET;
+                }
                 clearScreen();
                 break;
-            } else {
-                clearScreen();
+            } else{ 
+
+            clearScreen();
                 break;
             }
-        }
+        }   
+
     }
 }
 

@@ -14,6 +14,7 @@
 #include <chrono>
 #include "Quests.h"
 #include "classes/ClassManager.h"
+#include "Localization.h"
 
 
 
@@ -23,28 +24,32 @@ void populateRoomFeatures(vector<Room>& dungeon) {
     int n = static_cast<int>(dungeon.size());
     for (int i = 0; i < n; i++) {
         Room& r = dungeon[i];
-        if (r.hasTrader) continue; // В стартовом хабе своя отрисовка
+        if (r.hasTrader) continue;
 
-        // 1. Расставляем двери (Секция 0 = назад, Секция 4 = вперёд, Секция 2 = ответвление)
-        for (size_t e = 0; e < r.exits.size(); e++) {
-            int target = r.exits[e];
-            int slot = (e == 0) ? 0 : ((e == 1) ? 4 : (e == 2 ? 2 : 3));
-            string arrow = (target < i) ? "<-" : "->";
-            if (target >= 9) arrow = "/\\"; // Верхние тайники и ответвления
-            if (i >= 9 && target < 9) arrow = "\\/";
-            r.features[slot] = {FeatureType::Door, target, arrow, false, false, 0, 0};
+        for (int target : r.exits) {
+            int dx = dungeon[target].gridX - r.gridX;
+            int dy = dungeon[target].gridY - r.gridY;
+            int slot = 4;
+            string arrow = "->";
+            if (dx < 0)      { slot = 0; arrow = "<-"; }
+            else if (dx > 0) { slot = 4; arrow = "->"; }
+            else if (dy < 0) { slot = 1; arrow = "/\\"; }
+            else if (dy > 0) { slot = 3; arrow = "\\/"; }
+
+            if (r.features[slot].type == FeatureType::Empty) {
+                r.features[slot] = {FeatureType::Door, target, arrow, false, false, 0, 0};
+            }
         }
-                // 2. Заполняем свободные секции (1, 2, 3) точками интереса
+
         if (i == 2) {
-            // В 3-й комнате ставим странствующего кузнеца-рунолога (NPC)
-            r.features[1] = {FeatureType::Npc, -1, "", false, false, 4, 0};
+            r.features[2] = {FeatureType::Npc, -1, "", false, false, 4, 0};
         }
         for (int s = 1; s <= 3; s++) {
             if (r.features[s].type != FeatureType::Empty) continue;
             int roll = rand() % 100;
             if (roll < 35) {
                 bool isLocked = (rand() % 100) < 40;
-                int loot = isLocked ? (2 + rand() % 2) : (rand() % 3); // 0=золото, 1=зелье, 2=бомбы, 3=снаряжение
+                int loot = isLocked ? (2 + rand() % 2) : (rand() % 3);
                 r.features[s] = {FeatureType::Chest, -1, "", isLocked, false, loot, 0};
             } else if (roll < 55) {
                 r.features[s] = {FeatureType::Altar, -1, "", false, false, 0, 0};
@@ -53,136 +58,101 @@ void populateRoomFeatures(vector<Room>& dungeon) {
     }
 }
 
+
 // Генерация ветвящегося подземелья с нарастающей сложностью врагов
 vector<Room> generateDungeon(Hero& player) {
     vector<Room> dungeon;
-    int totalRooms = 15 + (rand() % 3); // 15-17 комнат, чтобы хватило на главную ветку, ответвления и галерею
-    int mainPathCount = 9;
-    int branchCount = totalRooms - mainPathCount - 4; // -1 под тайник [R] и -3 под галерею [Q]---[Q]---[Q]
+    auto addLink = [&](int a, int b) {
+        dungeon[a].exits.push_back(b);
+        dungeon[b].exits.push_back(a);
+    };
+
+    auto makeRoom = [&](string title, string desc, bool boss, bool cleared, bool trader, bool disc,
+                        Enemy en, int arm, int arms, vector<int> exits, int fl, int gx, int gy) {
+        Room r;
+        r.title = title; r.description = desc; r.isBossRoom = boss; r.cleared = cleared;
+        r.hasTrader = trader; r.discovered = disc; r.enemy = en;
+        r.armorReward = arm; r.armsReward = arms; r.exits = exits;
+        r.floor = fl; r.gridX = gx; r.gridY = gy;
+        return r;
+    };
 
 
-    vector<string> roomNames = {
+    vector<string> names = {
         "Сырой коридор", "Оружейная стражи", "Заброшенный склеп",
         "Пыточная камера", "Грибной грот", "Разрушенная библиотека",
         "Подземный мост", "Алтарь теней", "Казармы орков", "Зал костей",
         "Тайник контрабандистов", "Затопленный переход"
     };
-
-    vector<string> roomDescs = {
+    vector<string> descs = {
         "Сырой каменный зал. С потолка мерно капает вода.",
         "Вдоль стен стоят ржавые стойки для оружия и щитов.",
         "В воздухе витает запах древней пыли и сырости.",
-        "На стенах видны следы старых сражений и копоть от факелов.",
-        "Мрачное помещение, освещенное лишь тусклым светом кристаллов."
+        "На стенах видны следы старых сражений и копоть от факелов."
     };
 
-    // 1. Главная ветка (0 .. 8)
-    for (int i = 0; i < mainPathCount; i++) {
-        bool isStart = (i == 0);
-        bool isBoss = (i == mainPathCount - 1);
-        string title, desc;
-        Enemy roomEnemy;
+        // Сдвигаем основную ветку вправо на 1 клетку (X = 0..9 -> ширина сетки W = 10)
+    // Вход (0) на X=0, Y=2; Комната 2 (1) на X=1, Y=2; Комната 3 (2) на X=2, Y=2; Перекрёсток (3) на X=5, Y=2
+        // Основная ветка: X = 0, 1, 2, 3 (без разрывов!)
+    dungeon.push_back(makeRoom("Вход и лагерь торговца", "Безопасный каменный зал у входа.", false, false, true, true, Enemy("Гоблин", 18, 4, 12, 10), 12, 3, {}, 1, 0, 2));
+    dungeon.push_back(makeRoom(names[rand() % names.size()], descs[rand() % descs.size()], false, false, false, false, Enemy("Гоблин", 26, 6, 15, 15), 12, 3, {}, 1, 1, 2));
+    dungeon.push_back(makeRoom(names[rand() % names.size()], descs[rand() % descs.size()], false, false, false, false, Enemy("Орк-воин", 38, 8, 20, 5), 12, 3, {}, 1, 2, 2));
+    dungeon.push_back(makeRoom("Перекрёсток теней", "Отсюда коридоры расходятся на север и юг замка.", false, false, false, false, Enemy("Призрак", 34, 9, 24, 35), 13, 3, {}, 1, 3, 2));
+    addLink(0, 1); addLink(1, 2); addLink(2, 3);
 
-        if (isStart) {
-            title = "Вход и лагерь торговца";
-            desc = "Безопасный каменный зал у входа. В углу разбил лагерь торговец.";
-            roomEnemy = Enemy("Гоблин", 18, 4, 12, 10);
-        } else if (isBoss) {
-            title = "Тронный зал Тьмы";
-            desc = "Огромный зал с черным троном. Воздух здесь пропитан темной магией.";
-            roomEnemy = Enemy("Темный Властелин (БОСС)", 260, 30, 0, 15);
-        } else {
-            title = roomNames[rand() % roomNames.size()];
-            desc = roomDescs[rand() % roomDescs.size()];
+    int up1 = (int)dungeon.size();
+    dungeon.push_back(makeRoom("Верхний бастион", "Продуваемый сквозняками ярус у бойниц.", false, false, false, false, Enemy("Скелет-воин", 58, 13, 28, 10), 14, 4, {}, 1, 4, 1));
+    dungeon.push_back(makeRoom("Зал забытых знамён", "Порванные штандарты свисают с балок.", false, false, false, false, Enemy("Призрак", 52, 14, 30, 40), 14, 4, {}, 1, 5, 1));
+    dungeon.push_back(makeRoom("Северная караульня", "Укреплённый пост перед тронным крылом.", false, false, false, false, Enemy("Темный рыцарь", 95, 20, 42, 10), 15, 4, {}, 1, 6, 1));
+    addLink(3, up1); addLink(up1, up1 + 1); addLink(up1 + 1, up1 + 2);
 
-            if (i <= 2) {
-                int roll = rand() % 3;
-                if (roll == 0)      roomEnemy = Enemy("Гоблин", 24 + i * 4, 5 + i, 14, 15);
-                else if (roll == 1) roomEnemy = Enemy("Орк-воин", 36 + i * 5, 8 + i, 20, 0);
-                else                roomEnemy = Enemy("Призрак", 28 + i * 4, 7 + i, 22, 35);
-            } else if (i <= 5) {
-                int roll = rand() % 3;
-                if (roll == 0)      roomEnemy = Enemy("Скелет-воин", 55 + i * 5, 12 + i, 26, 10);
-                else if (roll == 1) roomEnemy = Enemy("Призрак", 48 + i * 5, 13 + i, 28, 40);
-                else                roomEnemy = Enemy("Темный алхимик", 52 + i * 5, 17 + i, 32, 15);
-            } else {
-                if (rand() % 100 < 45) roomEnemy = Enemy("Темный рыцарь", 100, 21, 42, 10);
-                else                   roomEnemy = Enemy("Кровавый рыцарь", 130, 23, 50, 5);
-            }
-        }
+    int dn1 = (int)dungeon.size();
+    dungeon.push_back(makeRoom("Нижние казематы", "Сырые камеры с ржавыми решётками.", false, false, false, false, Enemy("Темный алхимик", 56, 17, 32, 15), 14, 4, {}, 1, 4, 3));
+    dungeon.push_back(makeRoom("Затопленный переход", "Вода доходит до щиколоток, впереди виден пролом.", false, false, false, false, Enemy("Скелет-воин", 65, 15, 34, 10), 14, 4, {}, 1, 5, 3));
+    dungeon.push_back(makeRoom("Южная крипта", "Склеп древних стражей замка.", false, false, false, false, Enemy("Кровавый рыцарь", 115, 22, 48, 5), 15, 4, {}, 1, 6, 3));
+    addLink(3, dn1); addLink(dn1, dn1 + 1); addLink(dn1 + 1, dn1 + 2);
 
-        vector<int> exits;
-        if (i > 0) exits.push_back(i - 1);
-        if (i < mainPathCount - 1) exits.push_back(i + 1);
+    int gateIdx = (int)dungeon.size();
+    dungeon.push_back(makeRoom("Преддверие Трона", "Массивные врата ведут в главный зал Властелина.", false, false, false, false, Enemy("Темный рыцарь", 105, 21, 45, 10), 15, 5, {}, 1, 7, 2));
+    addLink(up1 + 2, gateIdx); addLink(dn1 + 2, gateIdx);
 
-        dungeon.push_back({title, desc, isBoss, false, isStart, isStart, roomEnemy, 12, 3, exits});
-    }
+    int bossIdx = (int)dungeon.size();
+    dungeon.push_back(makeRoom("Тронный зал Тьмы", "Огромный зал с черным троном.", true, false, false, false, Enemy("Темный Властелин (БОСС)", 260, 30, 0, 15), 16, 5, {}, 1, 8, 2));
+    addLink(gateIdx, bossIdx);
 
-    // 2. Обычные боковые ответвления (вниз)
-    for (int b = 0; b < branchCount; b++) {
-        int parentRoom = 1 + b;
-        int newRoomIdx = static_cast<int>(dungeon.size());
-        string title = roomNames[rand() % roomNames.size()] + " (Ответвление)";
-        string desc = "Опасный боковой коридор. Здесь обитают элитные стражи замка.";
+    int deepIdx = (int)dungeon.size();
+    dungeon.push_back(makeRoom("Сокровищница Бездны", "Потайной грот в самом низу яруса. Охраняется палачом.", false, false, false, false, Enemy("Кровавый рыцарь", 125, 23, 60, 10), 16, 5, {}, 1, 5, 4));
+    addLink(dn1 + 1, deepIdx);
 
-        Enemy branchEnemy = (b % 2 == 0)
-            ? Enemy("Темный алхимик", 68 + b * 6, 19 + b * 2, 38, 15)
-            : Enemy("Кровавый рыцарь", 105 + b * 8, 21 + b * 2, 45, 5);
-
-        dungeon[parentRoom].exits.push_back(newRoomIdx);
-        dungeon.push_back({title, desc, false, false, false, false, branchEnemy, 14, 4, {parentRoom}});
-    }
-
-    // 3. Тайная комната с реликвией (ответвление ВВЕРХ от комнаты 2 [индекс 1], закрыта до квеста!)
-    int secretIdx = static_cast<int>(dungeon.size());
+    // Тайник [R] ровно над 2-й комнатой (X=1, Y=1)
+    int secretIdx = (int)dungeon.size();
     player.relicRoomIndex = secretIdx;
-    Enemy guardian("Кровавый рыцарь", 115, 22, 55, 10);
-    // Выход из комнаты [1] в secretIdx НЕ добавляем сейчас — его откроет торговец по квесту!
-    dungeon.push_back({
-        "Запечатанное святилище",
-        "Древний тайный зал, открытый по наводке торговца. В центре покоится реликвия.",
-        false, false, false, false,
-        guardian, 15, 5, {1} // Обратный выход ведет в комнату [2] (индекс 1)
-    });
-         // 4. Верхняя галерея [Q]---[Q]---[Q] (квест спасения целительницы, отходит ВВЕРХ от 3-й комнаты [индекс 2])
- int qStart = static_cast<int>(dungeon.size());
- player.galleryStartIndex = qStart;
+    dungeon.push_back(makeRoom("Запечатанное святилище", "Древний тайный зал, где покоится классовая реликвия.", false, false, false, false, Enemy("Кровавый рыцарь", 115, 22, 55, 10), 15, 5, {1}, 1, 1, 1));
 
- // Комната Q1 (вход в галерею, выход из rooms[2] добавится по квесту торговца)
- dungeon.push_back({
-     "Западная галерея",
-     "Узкий верхний переход с разбитыми витражами. Здесь видны следы недавней схватки.",
-     false, false, false, false,
-     Enemy("Призрак", 55, 14, 30, 35), 14, 4, {2, qStart + 1}
- });
-
- // Комната Q2 (середина галереи)
- dungeon.push_back({
-     "Зал забытых статуй",
-     "Вдоль стен застыли каменные изваяния. Впереди слышен слабый призыв о помощи.",
-     false, false, false, false,
-     Enemy("Темный алхимик", 75, 19, 40, 15), 15, 4, {qStart, qStart + 2}
- });
-
- // Комната Q3 (конец галереи — здесь находится целительница и мини-босс для Мага)
- dungeon.push_back({
-     "Обитель снов",
-     "Высокий купольный зал в глубине галереи. В углу укрылась раненая целительница.",
-     false, false, false, false,
-     Enemy("Кровавый рыцарь", 115, 22, 55, 5), 16, 5, {qStart + 1}
- });
+    // Верхняя галерея: подъём на (X=2, Y=1) и три зала на Y=0 (X=2, 3, 4) — ни одна клетка не пересекается!
+    int qStart = (int)dungeon.size();
+    player.galleryStartIndex = qStart;
+    dungeon.push_back(makeRoom("Подъём в галерею", "Винтовая каменная лестница, ведущая на верхний ярус.", false, false, false, false, Enemy("Скелет-воин", 46, 11, 24, 10), 14, 4, {2, qStart + 1}, 1, 2, 1));
+    dungeon.push_back(makeRoom("Западная галерея", "Узкий верхний переход с разбитыми витражами.", false, false, false, false, Enemy("Призрак", 55, 14, 30, 35), 14, 4, {qStart, qStart + 2}, 1, 2, 0));
+    dungeon.push_back(makeRoom("Зал забытых статуй", "Вдоль стен застыли каменные изваяния.", false, false, false, false, Enemy("Темный алхимик", 75, 19, 40, 15), 15, 4, {qStart + 1, qStart + 3}, 1, 3, 0));
+    dungeon.push_back(makeRoom("Обитель снов", "Высокий купольный зал в глубине галереи.", false, false, false, false, Enemy("Кровавый рыцарь", 115, 22, 55, 5), 16, 5, {qStart + 2}, 1, 4, 0));
 
     populateRoomFeatures(dungeon);
-    
-
+    dungeon[2].features[1] = {FeatureType::Door, qStart, "/\\", true, false, 0, 0};
     return dungeon;
+
 }
+   
 
 string getFeatureDesc(const RoomFeature& f, const vector<Room>& rooms, const Hero& player) {
-    if (f.type == FeatureType::Door && f.targetRoom >= 0) {
+        if (f.type == FeatureType::Door && f.targetRoom >= 0) {
+        if (f.locked) {
+            return RED + BOLD + "Массивная дверь с тяжёлым засовом [Enter — осмотреть]" + RESET;
+        }
         string st = rooms[f.targetRoom].cleared ? (GREEN + " [Зачищено]" + RESET) : "";
         return "Дверь [" + f.dirLabel + "] -> [" + to_string(f.targetRoom + 1) + "] " + rooms[f.targetRoom].title + st;
     }
+
     if (f.type == FeatureType::Chest) {
         if (f.used) return "Пустой открытый сундук";
         return f.locked ? (RED + "Запертый сундук (нужна Отмычка)" + RESET) : (YELLOW + "Закрытый сундук с добычей" + RESET);
@@ -232,8 +202,20 @@ void interactWithRoomFeature(Room& room, int slot, Hero& player, string& msg) {
         if (f.lootType == 0) { int g = 15 + rand() % 16; player.gold += g; msg = YELLOW + BOLD + "Найдено золото: +" + to_string(g) + "g!" + RESET; }
         else if (f.lootType == 1) { player.potions++; msg = GREEN + BOLD + "Найдено Лечебное зелье (+1 шт.)!" + RESET; }
         else if (f.lootType == 2) { player.bombs += 2; msg = RED + BOLD + "Найдены Бомбы (+2 шт.)!" + RESET; }
+        else if (f.lootType == 5) {
+            int cnt = 1 + (rand() % 2);
+            player.stolenGoods += cnt;
+            msg = MAGENTA + BOLD + "Найдены трофеи стражи (+" + to_string(cnt) + " шт.)! Скупщик [V] в лагере дорого их купит." + RESET;
+        }
         else { chooseReward(player, room.armorReward, room.armsReward); msg = CYAN + BOLD + "Вы забрали ценное снаряжение!" + RESET; }
+
+        if (f.type == FeatureType::Chest && player.hClass == HeroClass::Rogue && player.classPassive == 3) {
+            int extra = 5 + rand() % 8;
+            player.gold += extra;
+            msg += YELLOW + " (Карманник: +" + to_string(extra) + "g)" + RESET;
+        }
         return;
+
     }
         if (f.type == FeatureType::Altar) {
         if (f.altarMode == 1) { msg = MAGENTA + "Этот алтарь уже работает как Маяк телепортации." + RESET; return; }
@@ -260,6 +242,8 @@ void interactWithRoomFeature(Room& room, int slot, Hero& player, string& msg) {
 int main() {
     setlocale(LC_ALL, "Ru");
     srand(static_cast<unsigned int>(time(0)));
+    initLocalization();
+
 
     // Внешний цикл: позволяет возвращаться в главное меню после игры
     while (true) {
@@ -269,11 +253,11 @@ int main() {
         int activeSlot = 0;
         
 
-                // ================= МЕНЮ И ВЫБОР ПРОФИЛЯ =================
-        int menuSelection = 0; // 0 = Играть, 1 = Выйти
-        clearScreen(); // Очищаем экран один раз перед входом в меню
+        // ================= МЕНЮ И ВЫБОР ПРОФИЛЯ =================
+        int menuSelection = 0; // 0 = Играть, 1 = Язык, 2 = Выйти
+        clearScreen();
         while (true) {
-            cout << "\033[H\033[?25l" << endl; // Ставим курсор в начало экрана без мерцания и скрываем его
+            cout << "\033[H\033[?25l" << endl;
 
             printCentered(CYAN + BOLD + "╔════════════════════════════════════════════════════════╗" + RESET);
             printCentered(CYAN + BOLD + "║                                                        ║" + RESET);
@@ -290,47 +274,66 @@ int main() {
             printCentered(CYAN + BOLD + "║            ███  █   █ ████    █   █████ █████          ║" + RESET);
             printCentered(CYAN + BOLD + "║                                                        ║" + RESET);
             printCentered(CYAN + BOLD + "╠════════════════════════════════════════════════════════╣" + RESET);
-            printCentered(CYAN + BOLD + "║" + RESET + YELLOW + BOLD + "              [ ЗАМОК ТЁМНОГО ПОВЕЛИТЕЛЯ ]              " + RESET + CYAN + BOLD + "║" + RESET);
+
+            string sub = tr("game_subtitle");
+            int subPad = std::max(0, 56 - getVisibleLength(sub));
+            int subL = subPad / 2, subR = subPad - subL;
+            printCentered(CYAN + BOLD + "║" + string(subL, ' ') + YELLOW + sub + CYAN + string(subR, ' ') + "║" + RESET);
             printCentered(CYAN + BOLD + "╚════════════════════════════════════════════════════════╝" + RESET);
             cout << endl << endl;
 
-            string btnPlay = (menuSelection == 0)
-                ? ("│ " + CYAN + BOLD + "► [ Играть ]             " + RESET + "│")
-                : ("│   " + GREEN + "Играть" + RESET + "                 │");
-            string btnExit = (menuSelection == 1)
-                ? ("│ " + RED + BOLD + "► [ Выйти из игры ]      " + RESET + "│")
-                : ("│   " + RED + "Выйти из игры" + RESET + "          │");
+            auto formatMenuBtn = [&](int idx, const string& text, const string& color) {
+                string inner = (menuSelection == idx)
+                    ? ("► [ " + text + " ]")
+                    : ("  " + text);
+                int pad = std::max(0, 28 - getVisibleLength(inner));
+                if (menuSelection == idx) {
+                    return "│ " + CYAN + BOLD + inner + string(pad, ' ') + RESET + " │";
+                }
+                return "│ " + color + inner + string(pad, ' ') + RESET + " │";
+            };
 
-            printCentered("┌──────────────────────────┐");
-            printCentered(btnPlay);
-            printCentered(btnExit);
-            printCentered("└──────────────────────────┘");
+            printCentered("┌──────────────────────────────┐");
+            printCentered(formatMenuBtn(0, tr("menu_play"), GREEN));
+            printCentered(formatMenuBtn(1, tr("menu_lang"), YELLOW));
+            printCentered(formatMenuBtn(2, tr("menu_exit"), RED));
+            printCentered("└──────────────────────────────┘");
+
             cout << endl;
-            printCentered(YELLOW + "Управление: [↑/↓]  [Enter] — подтвердить" + RESET);
+            printCentered(YELLOW + tr("menu_controls") + RESET);
 
             MenuKey key = readMenuKey();
             if (key == MenuKey::Up) {
-                menuSelection = (menuSelection == 0) ? 1 : 0;
+                menuSelection = (menuSelection + 2) % 3;
                 continue;
             } else if (key == MenuKey::Down) {
-                menuSelection = (menuSelection == 1) ? 0 : 1;
+                menuSelection = (menuSelection + 1) % 3;
                 continue;
             } else if (key == MenuKey::Key1) {
                 menuSelection = 0;
             } else if (key == MenuKey::Key2) {
                 menuSelection = 1;
+            } else if (key == MenuKey::Key3) {
+                menuSelection = 2;
             } else if (key != MenuKey::Enter) {
                 continue;
             }
 
-            cout << "\033[?25h"; // Возвращаем курсор перед переходом дальше
             if (menuSelection == 1) {
-                cout << "Вы вышли из игры." << endl;
+                toggleLanguage();
+                clearScreen();
+                continue;
+            }
+
+            cout << "\033[?25h";
+            if (menuSelection == 2) {
+                clearScreen();
+                cout << tr("msg_exit_game") << endl;
                 return 0;
             } else {
                 bool isNewGame = true;
                 activeSlot = selectProfileMenu(player, rooms, currentRoom, isNewGame);
-                                if (activeSlot != 0) {
+                if (activeSlot != 0) {
                     if (isNewGame || rooms.empty()) {
                         rooms = generateDungeon(player);
                         currentRoom = 0;
@@ -338,9 +341,9 @@ int main() {
                     }
                     break;
                 }
-
             }
         }
+
 
 
 
@@ -431,7 +434,7 @@ if (eName == "Темный алхимик" || eName == "Темный рыцар�
                 } else {
                     for (int s = 1; s <= 3; s++) {
                         if (rooms[currentRoom].features[s].type == FeatureType::Empty) {
-                            int lootRoll = rand() % 4; // 0=золото, 1=зелье, 2=бомбы, 3=снаряжение
+                            int lootRoll = (rand() % 100 < 55) ? 5 : (rand() % 4); // 5 = трофеи для скупщика
                             rooms[currentRoom].features[s] = {FeatureType::Remains, -1, "", false, false, lootRoll, 0};
                             roomMessage = YELLOW + "Враг повержен! В зале остались его останки — подойдите и осмотрите их." + RESET;
                             break;
@@ -467,7 +470,7 @@ if (eName == "Темный алхимик" || eName == "Темный рыцар�
                         player.healerSaved ? "2. Алтарь исцеления (Целительница на посту)" : "2. Погасший алтарь исцеления",
                         "3. Заброшенная кузница [K]",
                         "4. Рунный обелиск [M]",
-                        "5. Теневая решётка [V]",
+                        "5. Теневая решётка [V] — Скупщик скраденного",
                         "6. Пустая ниша",
                         "7. Отправиться в подземелье -> [" + to_string(rooms[currentRoom].exits[0] + 1) + "] " + rooms[rooms[currentRoom].exits[0]].title
                     };
@@ -480,15 +483,21 @@ if (eName == "Темный алхимик" || eName == "Темный рыцар�
                     cout << endl;
                     printCentered(CYAN + BOLD + "Выбрано: " + RESET + YELLOW + BOLD + titles[hubSlot] + RESET + questTag);
                     printCentered("HP: " + GREEN + to_string((int)player.hp) + "/" + to_string((int)player.maxHp) + RESET
-                        + (player.hClass == HeroClass::Mage ? (" | MP: " + BLUE + to_string(player.mana) + "/" + to_string(player.maxMana) + RESET) : "")
+                        + (player.maxMana > 0 ?  (" | MP: " + BLUE + to_string(player.mana) + "/" + to_string(player.maxMana) + RESET) : "")
                         + " | Урон: " + YELLOW + to_string((int)player.dmg) + RESET
                         + " | Золото: " + YELLOW + BOLD + to_string(player.gold) + "g" + RESET);
+
+                        drawHubMap(rooms, currentRoom);
+                    cout << "\033[J";
+
                     printCentered("──────────────────────────────────────────────────────────────────────────────────");
                     printCentered(roomMessage);
                     printCentered("──────────────────────────────────────────────────────────────────────────────────");
                     printCentered(CYAN + "[←/→]" + RESET + " выбор секции | " + GREEN + "[Enter]" + RESET + " взаимодействие | "
                         + YELLOW + "[1-7]" + RESET + " быстрый выбор | " + MAGENTA + "[I]" + RESET + " инвентарь | "
                         + RED + "[Esc]" + RESET + " меню паузы");
+
+                        
 
                         MenuKey hk = readMenuKey();
 
@@ -560,8 +569,11 @@ if (eName == "Темный алхимик" || eName == "Темный рыцар�
                     } else if (hubSlot == 3) {
                         roomMessage = MAGENTA + "Древние руны на обелиске запечатаны. Магические улучшения откроются после квеста." + RESET;
                     } else if (hubSlot == 4) {
-                        roomMessage = GREEN + "Тяжёлая решётка заперта. Тайник гильдии воров откроется позже." + RESET;
+                        interactWithFence(player);
+                        roomMessage = GREEN + "Вы отошли от Теневой решётки Скупщика." + RESET;
+                        clearScreen();
                     } else if (hubSlot == 5) {
+
                         roomMessage = CYAN + "Пустая каменная ниша. Место для будущих построек лагеря." + RESET;
                     } else if (hubSlot == 6) {
                         currentRoom = rooms[currentRoom].exits[0];
@@ -595,9 +607,10 @@ if (rooms[currentRoom].cleared && rooms[currentRoom].title == "Обитель с
                 drawExplorableRoomScene(rooms[currentRoom], player, roomSel);
 
                 string hpLine = "HP: " + GREEN + to_string((int)player.hp) + "/" + to_string((int)player.maxHp) + RESET;
-                if (classUsesMana(player.hClass)) {
+                if (player.maxMana > 0) {
                     hpLine += " | MP: " + BLUE + to_string(player.mana) + "/" + to_string(player.maxMana) + RESET;
                 }
+
                 hpLine += " | Урон: " + YELLOW + to_string((int)player.dmg) + RESET
                         + " | Отмычки: " + YELLOW + to_string(player.lockpicks) + RESET
                         + " | Алтари: " + MAGENTA + to_string(player.portableAltars) + RESET
@@ -606,9 +619,13 @@ if (rooms[currentRoom].cleared && rooms[currentRoom].title == "Обитель с
                 cout << endl;
                 printCentered(CYAN + BOLD + "Секция " + to_string(roomSel + 1) + ": " + RESET + getFeatureDesc(rooms[currentRoom].features[roomSel], rooms, player));
                 printCentered(hpLine);
-                printCentered("──────────────────────────────────────────────────────────────────────────────────────────────────────────────────");
+                int sepW = std::min(114, std::max(60, getTerminalWidth() - 4));
+                string sepLine = "";
+                for (int s = 0; s < sepW; s++) sepLine += "─";
+                printCentered(sepLine);
                 printCentered(roomMessage);
-                printCentered("──────────────────────────────────────────────────────────────────────────────────────────────────────────────────");
+                printCentered(sepLine);
+
                 string tpHint = (player.hClass == HeroClass::Mage) ? "[T] ТП (1MP)" : "[T] Свиток ТП";
                 printCentered(CYAN + "[←/→] идти | [Enter] действие | [1-5] секция | [I] сумка | [M] карта | " + MAGENTA + tpHint + RESET + " | [Esc] пауза");
                 cout << "\033[J";
@@ -644,9 +661,72 @@ if (rooms[currentRoom].cleared && rooms[currentRoom].title == "Обитель с
                 } else if (rk != MenuKey::Enter) continue;
 
                 cout << "\033[?25h";
+
                 RoomFeature& chosen = rooms[currentRoom].features[roomSel];
                 if (chosen.type == FeatureType::Door && chosen.targetRoom >= 0) {
-                    currentRoom = chosen.targetRoom;
+                if (chosen.locked) {
+                        vector<string> doorArt = {
+                            ".------------.",
+                            "/   |      |   \\",
+                            "|    |      |    |",
+                            "| ===[######]=== |",
+                            "|    |  ()  |    |",
+                            "|    |      |    |",
+                            "_|____|______|____|_"
+                        };
+                        while (chosen.locked) {
+                            vector<string> speech = player.galleryDoorInspected
+                                ? vector<string>{
+                                    "Тяжёлый железный засов намертво вмурован в старую кладку.",
+                                    "Отмычкой здесь не справиться, но камни вокруг петель крошатся —",
+                                    "направленный взрыв или мощное заклинание легко выбьют проход!"
+                                  }
+                                : vector<string>{
+                                    "Путь наверх преграждает массивная окованная дверь.",
+                                    "Створки стянуты толстым железным засовом без замочной скважины."
+                                  };
+
+                            vector<string> opts = { "Отойти", "Изучить дверь" };
+                            vector<int> codes = { 0, 1 };
+                            if (player.galleryDoorInspected && player.bombs > 0) {
+                                opts.push_back(RED + "Кинуть бомбу (в сумке: " + to_string(player.bombs) + " шт.)" + RESET);
+                                codes.push_back(2);
+                            }
+                            bool canBlastMagic = (player.hClass == HeroClass::Mage) && player.galleryDoorInspected;
+                            if (canBlastMagic) {
+                                opts.push_back(MAGENTA + "Взорвать заклинанием (Огненный шар / Метеорит — 2 MP)" + RESET);
+                                codes.push_back(3);
+                            }
+
+                            int dAct = showDialog("МАССИВНАЯ ДВЕРЬ С ЗАСОВОМ", YELLOW, doorArt, speech, opts);
+                            if (dAct <= 0) { roomMessage = CYAN + "Вы отошли от запертой двери." + RESET; break; }
+                            if (codes[dAct] == 1) { player.galleryDoorInspected = true; continue; }
+
+                            if (codes[dAct] == 2) {
+                                player.bombs--;
+                                chosen.locked = false;
+                                rooms[currentRoom].exits.push_back(chosen.targetRoom);
+                                for (int k = 0; k < 4; k++) rooms[chosen.targetRoom + k].discovered = true;
+                                if (!player.healerQuestAccepted) player.galleryDoorBlasted = true;
+                                roomMessage = RED + BOLD + "ГРОХОТ ВЗРЫВА! Бомба разнесла засов в щепки — проход в галерею открыт!" + RESET;
+                            } else if (codes[dAct] == 3) {
+                                if (player.mana < 2) {
+                                    showDialog("НЕДОСТАТОЧНО МАНЫ", BLUE, doorArt, { "Для взрывного заклинания требуется минимум 2 MP!" }, { "Понятно" });
+                                    continue;
+                                }
+                                                                player.mana -= 2;
+                                chosen.locked = false;
+                                rooms[currentRoom].exits.push_back(chosen.targetRoom);
+                                for (int k = 0; k < 4; k++) rooms[chosen.targetRoom + k].discovered = true;
+
+                                if (!player.healerQuestAccepted) player.galleryDoorBlasted = true;
+                                roomMessage = MAGENTA + BOLD + "ОГНЕННЫЙ ШАР! Взрыв пламени выбил массивную дверь с петель!" + RESET;
+                            }
+                        }
+                        clearScreen();
+                        continue;
+                    }
+                    currentRoom = chosen.targetRoom;                   
                     roomMessage = CYAN + "Вы вошли в зал: " + rooms[currentRoom].title + "." + RESET;
                     bool isSpecial = rooms[currentRoom].hasTrader || rooms[currentRoom].isBossRoom
                                   || rooms[currentRoom].title == "Запечатанное святилище" || rooms[currentRoom].title == "Обитель снов";

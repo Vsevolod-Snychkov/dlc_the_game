@@ -36,3 +36,12 @@ vector<SkillCard> getClassSkillCards(const Hero& player, const BattleContext& ct
 bool executeClassSkill(Hero& player, Enemy& enemy, BattleContext& ctx, int skillCode, string& battleLog, string& popupText);
 int getHeroTotalDodge(const Hero& player, const BattleContext& ctx);
 void onHeroTurnEnd(Hero& player, BattleContext& ctx);
+
+// Пассивные умения
+void chooseHeroPassives(Hero& player);
+string getGeneralPassiveName(int id);
+string getGeneralPassiveDesc(int id);
+string getClassPassiveName(HeroClass hClass, int id);
+string getClassPassiveDesc(HeroClass hClass, int id);
+
+
