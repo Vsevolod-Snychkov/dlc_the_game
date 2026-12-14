@@ -2,4 +2,7 @@ game
 DarkLordCastle
 outDebug
 build/
+save_slot_*.txt
 settings.txt
+не код/
+.vscode/
