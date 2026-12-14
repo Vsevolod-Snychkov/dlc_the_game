@@ -1,5 +1,6 @@
 #include "ClassManager.h"
 #include "../UI.h"
+#include "../Localization.h"
 #include <iostream>
 #include <cmath>
 #include <algorithm>
@@ -8,12 +9,12 @@
 using namespace std;
 
 string getClassName(HeroClass hClass) {
-    if (hClass == HeroClass::Warrior)     return "Воин";
-    if (hClass == HeroClass::Rogue)       return "Разбойник";
-    if (hClass == HeroClass::Mage)        return "Маг";
-    if (hClass == HeroClass::DarkKnight)  return "Чёрный рыцарь";
-    if (hClass == HeroClass::Legionnaire) return "Легионер";
-    return "Стрелок";
+    if (hClass == HeroClass::Warrior)     return tr("class_warrior");
+    if (hClass == HeroClass::Rogue)       return tr("class_rogue");
+    if (hClass == HeroClass::Mage)        return tr("class_mage");
+    if (hClass == HeroClass::DarkKnight)  return tr("class_darkknight");
+    if (hClass == HeroClass::Legionnaire) return tr("class_legionnaire");
+    return tr("class_marksman");
 }
 
 string getClassColor(HeroClass hClass) {
@@ -26,12 +27,12 @@ string getClassColor(HeroClass hClass) {
 }
 
 string getClassRelicName(HeroClass hClass) {
-    if (hClass == HeroClass::Warrior)     return "Клинок Берсерка (Навык: Вихрь стали)";
-    if (hClass == HeroClass::Rogue)       return "Теневой кинжал (Навык: Танец теней)";
-    if (hClass == HeroClass::Mage)        return "Древний гримуар (Навык: Метеоритный дождь)";
-    if (hClass == HeroClass::DarkKnight)  return "Проклятый цвайхандер (Навык: Жатва душ)";
-    if (hClass == HeroClass::Legionnaire) return "Штандарт Легиона (Навык: Натиск когорты)";
-    return "Лук Бури (Навык: Град стрел)";
+    if (hClass == HeroClass::Warrior)     return tr("relic_warrior");
+    if (hClass == HeroClass::Rogue)       return tr("relic_rogue");
+    if (hClass == HeroClass::Mage)        return tr("relic_mage");
+    if (hClass == HeroClass::DarkKnight)  return tr("relic_darkknight");
+    if (hClass == HeroClass::Legionnaire) return tr("relic_legionnaire");
+    return tr("relic_marksman");
 }
 
 bool classUsesMana(HeroClass hClass) {
@@ -43,25 +44,25 @@ void chooseHeroClass(Hero& player) {
     clearScreen();
     while (true) {
         cout << "\033[H\033[?25l" << endl;
+        string cHdr = tr("class_choose_header");
+        int cPad = std::max(0, 78 - getVisibleLength(cHdr));
         printCentered(CYAN + BOLD + "╔══════════════════════════════════════════════════════════════════════════════╗" + RESET);
-        printCentered(CYAN + BOLD + "║                          ВЫБЕРИТЕ КЛАСС ПЕРСОНАЖА                            ║" + RESET);
+        printCentered(CYAN + BOLD + "║" + string(cPad / 2, ' ') + cHdr + string(cPad - cPad / 2, ' ') + "║" + RESET);
         printCentered(CYAN + BOLD + "╚══════════════════════════════════════════════════════════════════════════════╝" + RESET);
         cout << endl;
 
-        vector<string> lines = {
-            (selected == 0 ? GREEN + BOLD + "► [ 1. ВОИН ]          " : "    1. Воин            ") + "16 HP | 4 урон | 3 ОД — Глухая оборона (щит)" + RESET,
-            (selected == 1 ? CYAN + BOLD + "► [ 2. РАЗБОЙНИК ]     " : "    2. Разбойник       ") + "12 HP | 4 урон | 4 ОД | +1 Отмычка — Крит и уклонение" + RESET,
-            (selected == 2 ? MAGENTA + BOLD + "► [ 3. МАГ ]           " : "    3. Маг             ") + "10 HP | 3 урон | 3 ОД | 6 MP — Мощная магия и ТП" + RESET,
-            (selected == 3 ? RED + BOLD + "► [ 4. ЧЁРНЫЙ РЫЦАРЬ ] " : "    4. Чёрный рыцарь   ") + "14 HP | 4 урон | 3 ОД | 4 MP — Вампиризм и тёмный щит" + RESET,
-            (selected == 4 ? YELLOW + BOLD + "► [ 5. ЛЕГИОНЕР ]      " : "    5. Легионер        ") + "15 HP | 3 урон | 3 ОД — Дротик и стена щитов" + RESET,
-            (selected == 5 ? BLUE + BOLD + "► [ 6. СТРЕЛОК ]       " : "    6. Стрелок         ") + "12 HP | 4 урон | 3 ОД — Дальний бой, меткость и криты" + RESET
-        };
-
+        vector<string> colors = { GREEN, CYAN, MAGENTA, RED, YELLOW, BLUE };
         printCentered("┌──────────────────────────────────────────────────────────────────────────────┐");
-        for (const string& l : lines) printCentered(l);
+        for (int i = 0; i < 6; i++) {
+            string idxStr = to_string(i + 1);
+            string left = (selected == i)
+                ? (colors[i] + BOLD + tr("class_row_" + idxStr + "_act"))
+                : tr("class_row_" + idxStr + "_idle");
+            printCentered(left + tr("class_row_" + idxStr + "_desc") + RESET);
+        }
         printCentered("└──────────────────────────────────────────────────────────────────────────────┘");
         cout << endl;
-        printCentered(YELLOW + "Управление: [↑/↓] или [1-6] — выбор, [Enter] — подтвердить" + RESET);
+        printCentered(YELLOW + tr("class_choose_controls") + RESET);
         MenuKey key = readMenuKey();
         if (key == MenuKey::Up)        selected = (selected + 5) % 6;
         else if (key == MenuKey::Down) selected = (selected + 1) % 6;
@@ -134,7 +135,7 @@ vector<string> getHeroBattleArt(HeroClass hClass, int animState) {
             "      ||   ||        "
         };
     }
-    return {
+    if (hClass == HeroClass::Legionnaire) return {
         "       .---.         ",
         "   ^  /_____\\        ",
         "   \\\\| [===] |       ",
@@ -152,60 +153,57 @@ vector<string> getHeroBattleArt(HeroClass hClass, int animState) {
         "   /  | [X] | \\ |)   ",
         "  |___|_____|__|     "
     };
-
 }
+
 vector<SkillCard> getClassSkillCards(const Hero& player, const BattleContext& ctx) {
     vector<SkillCard> cards;
     int effDmg = (int)std::round(player.dmg * ctx.dmgBuffMult);
     int atc1Bonus = (player.generalPassive == 3 ? 10 : 0) + (player.hClass == HeroClass::Warrior && player.classPassive == 1 ? 5 : 0)
                   + (player.hClass == HeroClass::Mage && player.classPassive == 4 ? 50 : 0);
     int atc1Dmg = (int)std::round(effDmg * (1.0f + atc1Bonus / 100.0f))
+                + ((player.hClass == HeroClass::Legionnaire && player.classPassive == 1) ? 1 : 0);
 
-    + ((player.hClass == HeroClass::Legionnaire && player.classPassive == 1) ? 1 : 0);
-
-        auto apCost = [&](int base, float mult) {
+    auto apCost = [&](int base, float mult) {
         return std::max(1, (int)std::round(base * mult));
     };
-
-
-    
+    string apLbl = tr("ap_short");
 
     if (player.hClass == HeroClass::Warrior) {
         int shldBonus = (player.classPassive == 3) ? 65 : 60;
-        cards.push_back({"Быстрый удар", "Наносит " + to_string(atc1Dmg) + " физ. урона.", "1 ОД", RED, 1, {"     /     ", "    /      ", "   /       ", "  +        "}});
-        cards.push_back({"Глухая оборона", "Удар (" + to_string((int)std::round(effDmg * 0.8f)) + ") + блок щитом (-" + to_string(shldBonus) + "% урона).", "2 ОД", CYAN, 2, {"  .-----.  ", "  | [+] |  ", "  \\     /  ", "   '---'   "}});
-        if (player.hasUltimate) cards.push_back({"Вихрь стали", "Урон x3 + вампиризм 35% от нанесённого.", "3 ОД", YELLOW, 3, {"   \\ | /   ", "   - * -   ", "   / | \\   ", "  ( === )  "}});
+        cards.push_back({tr("sk_war_1_name"), trFmt("sk_war_1_desc", {to_string(atc1Dmg)}), "1 " + apLbl, RED, 1, {"     /     ", "    /      ", "   /       ", "  +        "}});
+        cards.push_back({tr("sk_war_2_name"), trFmt("sk_war_2_desc", {to_string((int)std::round(effDmg * 0.8f)), to_string(shldBonus)}), "2 " + apLbl, CYAN, 2, {"  .-----.  ", "  | [+] |  ", "  \\     /  ", "   '---'   "}});
+        if (player.hasUltimate) cards.push_back({tr("sk_war_3_name"), tr("sk_war_3_desc"), "3 " + apLbl, YELLOW, 3, {"   \\ | /   ", "   - * -   ", "   / | \\   ", "  ( === )  "}});
     } else if (player.hClass == HeroClass::Rogue) {
-        cards.push_back({"Быстрый удар", "Выпад клинком на " + to_string(atc1Dmg) + " урона.", "1 ОД", RED, 1, {"     /     ", "    /      ", "   /       ", "  +        "}});
-        cards.push_back({"Удар в спину", "Критический удар x2 (" + to_string(effDmg * 2) + " урона).", "2 ОД", MAGENTA, 2, {"    /\\     ", "   /  \\    ", "   \\  /    ", "    \\/     "}});
-        if (player.hasUltimate) cards.push_back({"Танец теней", "Шквал клинков x3.6 (" + to_string((int)std::round(effDmg * 3.6f)) + " урона).", "3 ОД", YELLOW, 3, {"  \\  |  /  ", "   --X--   ", "  /  |  \\  ", "  *  *  *  "}});
+        cards.push_back({tr("sk_rog_1_name"), trFmt("sk_rog_1_desc", {to_string(atc1Dmg)}), "1 " + apLbl, RED, 1, {"     /     ", "    /      ", "   /       ", "  +        "}});
+        cards.push_back({tr("sk_rog_2_name"), trFmt("sk_rog_2_desc", {to_string(effDmg * 2)}), "2 " + apLbl, MAGENTA, 2, {"    /\\     ", "   /  \\    ", "   \\  /    ", "    \\/     "}});
+        if (player.hasUltimate) cards.push_back({tr("sk_rog_3_name"), trFmt("sk_rog_3_desc", {to_string((int)std::round(effDmg * 3.6f))}), "3 " + apLbl, YELLOW, 3, {"  \\  |  /  ", "   --X--   ", "  /  |  \\  ", "  *  *  *  "}});
     } else if (player.hClass == HeroClass::Mage) {
         float mApMult  = (player.classPassive == 2) ? 0.80f : 1.0f;
         float mDmgMult = (player.classPassive == 2) ? 0.80f : ((player.classPassive == 3) ? 1.20f : 1.0f);
         int fbAp = apCost(2, mApMult), metAp = apCost(3, mApMult), healAp = apCost(2, mApMult);
-        cards.push_back({"Удар посохом", "Базовая атака на " + to_string(atc1Dmg) + " урона.", "1 ОД", RED, 1, {"    (*)    ", "    \\|/    ", "     |     ", "     |     "}});
-        cards.push_back({"Огненный шар", "Магия x2.3 (" + to_string((int)std::round(effDmg * 2.3f * mDmgMult)) + " урона).", to_string(fbAp) + "ОД 2MP", RED, 2, {"    ( )    ", "   ( * )   ", "    `~'    ", "           "}});
-        if (player.hasUltimate) cards.push_back({"Метеоритный дождь", "Мощная магия x4.2 (" + to_string((int)std::round(effDmg * 4.2f * mDmgMult)) + " урона).", to_string(metAp) + "ОД 4MP", MAGENTA, 3, {"   * . *   ", "  . * * .  ", "   v v v   ", "           "}});
-        if (player.hasHealSpell) cards.push_back({"Молитва жизни", "Восстанавливает +60% макс. HP.", to_string(healAp) + "ОД 2MP", GREEN, 4, {"    .+.    ", "   ( + )   ", "    '|'    ", "           "}});
+        cards.push_back({tr("sk_mag_1_name"), trFmt("sk_mag_1_desc", {to_string(atc1Dmg)}), "1 " + apLbl, RED, 1, {"    (*)    ", "    \\|/    ", "     |     ", "     |     "}});
+        cards.push_back({tr("sk_mag_2_name"), trFmt("sk_mag_2_desc", {to_string((int)std::round(effDmg * 2.3f * mDmgMult))}), to_string(fbAp) + apLbl + " 2MP", RED, 2, {"    ( )    ", "   ( * )   ", "    `~'    ", "           "}});
+        if (player.hasUltimate) cards.push_back({tr("sk_mag_3_name"), trFmt("sk_mag_3_desc", {to_string((int)std::round(effDmg * 4.2f * mDmgMult))}), to_string(metAp) + apLbl + " 4MP", MAGENTA, 3, {"   * . *   ", "  . * * .  ", "   v v v   ", "           "}});
+        if (player.hasHealSpell) cards.push_back({tr("sk_mag_4_name"), tr("sk_mag_4_desc"), to_string(healAp) + apLbl + " 2MP", GREEN, 4, {"    .+.    ", "   ( + )   ", "    '|'    ", "           "}});
     } else if (player.hClass == HeroClass::DarkKnight) {
-        cards.push_back({"Тёмный выпад", "Удар (" + to_string(atc1Dmg) + ") + вампиризм 10% от урона.", "1 ОД", RED, 1, {"     /     ", "    /      ", "   /       ", "  +        "}});
-        cards.push_back({"Тёмный щит", "Поглощает 50% урона врага на этот ход.", "1 ОД 1MP", MAGENTA, 2, {"  .-----.  ", "  | [#] |  ", "  \\     /  ", "   '---'   "}});
-        cards.push_back({"Тёмный клинок", "+10% урона и +5% шанса крита до конца боя.", "2 ОД", RED, 5, {"    /\\     ", "   /++\\    ", "   _||_    ", "    ()     "}});
-        if (player.hasUltimate) cards.push_back({"Жатва душ", "Мощный удар x3.2 + вампиризм 35%.", "3 ОД 2MP", YELLOW, 3, {"   \\ | /   ", "   - X -   ", "   / | \\   ", "  ( === )  "}});
+        cards.push_back({tr("sk_dk_1_name"), trFmt("sk_dk_1_desc", {to_string(atc1Dmg)}), "1 " + apLbl, RED, 1, {"     /     ", "    /      ", "   /       ", "  +        "}});
+        cards.push_back({tr("sk_dk_2_name"), tr("sk_dk_2_desc"), "1 " + apLbl + " 1MP", MAGENTA, 2, {"  .-----.  ", "  | [#] |  ", "  \\     /  ", "   '---'   "}});
+        cards.push_back({tr("sk_dk_5_name"), tr("sk_dk_5_desc"), "2 " + apLbl, RED, 5, {"    /\\     ", "   /++\\    ", "   _||_    ", "    ()     "}});
+        if (player.hasUltimate) cards.push_back({tr("sk_dk_3_name"), tr("sk_dk_3_desc"), "3 " + apLbl + " 2MP", YELLOW, 3, {"   \\ | /   ", "   - X -   ", "   / | \\   ", "  ( === )  "}});
     } else if (player.hClass == HeroClass::Legionnaire) {
         float lApMult = (player.classPassive == 3) ? 0.50f : 1.0f;
-        cards.push_back({"Удар гладиусом", "Наносит " + to_string(atc1Dmg) + " физ. урона.", "1 ОД", RED, 1, {"     /     ", "    /      ", "   /       ", "  +        "}});
-        string dartTag = ctx.dartUsed ? "ИСП." : (to_string(apCost(1, lApMult)) + " ОД");
-        cards.push_back({"Бросок дротика", "Удар (" + to_string(effDmg) + ") и +20% уклонения на ход (1 раз за бой).", dartTag, CYAN, 5, {"     ^     ", "     |     ", "     |     ", "     v     "}});
-        cards.push_back({"Стена щитов", "Блокирует 50% входящего урона врага на ход.", to_string(apCost(1, lApMult)) + " ОД", YELLOW, 2, {"  .-----.  ", "  |[+++]|  ", "  \\     /  ", "   '---'   "}});
-        if (player.hasUltimate) cards.push_back({"Натиск когорты", "Сокрушающий удар x3.2 + блок 50%.", to_string(apCost(3, lApMult)) + " ОД", YELLOW, 3, {"   | | |   ", "  [=====]  ", "   | | |   ", "   v v v   "}});
+        cards.push_back({tr("sk_leg_1_name"), trFmt("sk_leg_1_desc", {to_string(atc1Dmg)}), "1 " + apLbl, RED, 1, {"     /     ", "    /      ", "   /       ", "  +        "}});
+        string dartTag = ctx.dartUsed ? tr("used_tag") : (to_string(apCost(1, lApMult)) + " " + apLbl);
+        cards.push_back({tr("sk_leg_5_name"), trFmt("sk_leg_5_desc", {to_string(effDmg)}), dartTag, CYAN, 5, {"     ^     ", "     |     ", "     |     ", "     v     "}});
+        cards.push_back({tr("sk_leg_2_name"), tr("sk_leg_2_desc"), to_string(apCost(1, lApMult)) + " " + apLbl, YELLOW, 2, {"  .-----.  ", "  |[+++]|  ", "  \\     /  ", "   '---'   "}});
+        if (player.hasUltimate) cards.push_back({tr("sk_leg_3_name"), tr("sk_leg_3_desc"), to_string(apCost(3, lApMult)) + " " + apLbl, YELLOW, 3, {"   | | |   ", "  [=====]  ", "   | | |   ", "   v v v   "}});
     } else {
         int distAp = (player.classPassive == 3) ? 1 : 2;
-        cards.push_back({"Выстрел из лука", "Быстрый выстрел на " + to_string(atc1Dmg) + " урона.", "1 ОД", RED, 1, {"     |     ", "    -+-    ", "     |     ", "     v     "}});
-        cards.push_back({"Прицельный выстрел", "Дальний выстрел x1.9 (" + to_string((int)std::round(effDmg * 1.9f)) + " урона).", to_string(distAp) + " ОД", CYAN, 2, {"    .-.    ", "   ( + )   ", "    '-'    ", "     |     "}});
-        if (player.hasUltimate) cards.push_back({"Град стрел", "Шквал стрел x3.5 (" + to_string((int)std::round(effDmg * 3.5f)) + " урона).", "3 ОД", YELLOW, 3, {"   | | |   ", "   | | |   ", "   v v v   ", "   * * *   "}});
+        cards.push_back({tr("sk_mrk_1_name"), trFmt("sk_mrk_1_desc", {to_string(atc1Dmg)}), "1 " + apLbl, RED, 1, {"     |     ", "    -+-    ", "     |     ", "     v     "}});
+        cards.push_back({tr("sk_mrk_2_name"), trFmt("sk_mrk_2_desc", {to_string((int)std::round(effDmg * 1.9f))}), to_string(distAp) + " " + apLbl, CYAN, 2, {"    .-.    ", "   ( + )   ", "    '-'    ", "     |     "}});
+        if (player.hasUltimate) cards.push_back({tr("sk_mrk_3_name"), trFmt("sk_mrk_3_desc", {to_string((int)std::round(effDmg * 3.5f))}), "3 " + apLbl, YELLOW, 3, {"   | | |   ", "   | | |   ", "   v v v   ", "   * * *   "}});
     }
-    cards.push_back({"Завершить ход", "Передать ход врагу (сохранить остаток ОД/маны).", "0 ОД", YELLOW, 6, {"    -->    ", "   [>>>]   ", "    -->    ", "           "}});
+    cards.push_back({tr("sk_end_turn_name"), tr("sk_end_turn_desc"), "0 " + apLbl, YELLOW, 6, {"    -->    ", "   [>>>]   ", "    -->    ", "           "}});
     return cards;
 }
 
@@ -217,10 +215,11 @@ bool executeClassSkill(Hero& player, Enemy& enemy, BattleContext& ctx, int code,
         return std::max(1.0f, d);
     };
     auto checkDodge = [&](bool isMagicSpell) {
-        if (isMagicSpell && player.hClass == HeroClass::Mage) return false; // Заклинания мага имеют 100% попадания
+        if (isMagicSpell && player.hClass == HeroClass::Mage) return false;
         int effDodge = std::max(0, enemy.dodgeChance - player.baseAccuracy);
         if (effDodge > 0 && (rand() % 100) < effDodge) {
-            pop = "УКЛОНЕНИЕ!"; log = YELLOW + enemy.name + " ловко уклонился от удара!" + RESET;
+            pop = tr("dodge_pop");
+            log = YELLOW + trFmt("log_enemy_dodged", {enemy.name}) + RESET;
             return true;
         }
         return false;
@@ -229,10 +228,9 @@ bool executeClassSkill(Hero& player, Enemy& enemy, BattleContext& ctx, int code,
         return std::max(1, (int)std::round(base * mult));
     };
 
-           if (code == 1) {
-        if (player.ap < 1) { log = RED + "Нужно 1 ОД!" + RESET; return false; }
+    if (code == 1) {
+        if (player.ap < 1) { log = RED + tr("log_need_1_ap") + RESET; return false; }
         player.ap -= 1;
-
         if (checkDodge(false)) return true;
 
         int atc1Bonus = (player.generalPassive == 3 ? 10 : 0)
@@ -250,26 +248,25 @@ bool executeClassSkill(Hero& player, Enemy& enemy, BattleContext& ctx, int code,
         }
 
         pop = (crit ? "CRIT -" : "-") + to_string((int)d) + "!";
-        log = "Атака! Нанесено " + YELLOW + to_string((int)d) + RESET + " урона.";
+        log = trFmt("log_attack_hit", {YELLOW + to_string((int)d) + RESET});
         return true;
     }
 
-
     if (code == 5 && player.hClass == HeroClass::DarkKnight) {
-        if (player.ap < 2) { log = RED + "Нужно 2 ОД!" + RESET; return false; }
+        if (player.ap < 2) { log = RED + tr("log_need_2_ap") + RESET; return false; }
         player.ap -= 2; ctx.dmgBuffMult += 0.10f; ctx.critChance += 5;
-        log = RED + BOLD + "Тёмный клинок! Урон +10%, шанс крита +5%." + RESET;
+        log = RED + BOLD + tr("log_dark_blade") + RESET;
         return false;
     }
     if (code == 5 && player.hClass == HeroClass::Legionnaire) {
-        if (ctx.dartUsed) { log = YELLOW + "Дротик уже использован в этом бою!" + RESET; return false; }
+        if (ctx.dartUsed) { log = YELLOW + tr("log_dart_used") + RESET; return false; }
         int reqAp = (player.classPassive == 3) ? apCost(1, 0.50f) : 1;
-        if (player.ap < reqAp) { log = RED + "Нужно " + to_string(reqAp) + " ОД!" + RESET; return false; }
+        if (player.ap < reqAp) { log = RED + trFmt("log_need_n_ap", {to_string(reqAp)}) + RESET; return false; }
         player.ap -= reqAp; ctx.dartUsed = true; ctx.tempDodgeBonus += 20;
         if (checkDodge(false)) return true;
         bool crit = false; float d = calcDmg(1.0f, 0, crit); enemy.hp -= d;
-        pop = "БРОСОК -" + to_string((int)d) + "!";
-        log = CYAN + BOLD + "Бросок дротика! Урон " + to_string((int)d) + " и +20% уклонения на ход!" + RESET;
+        pop = tr("throw_pop") + to_string((int)d) + "!";
+        log = CYAN + BOLD + trFmt("log_dart_hit", {to_string((int)d)}) + RESET;
         return true;
     }
 
@@ -281,18 +278,18 @@ bool executeClassSkill(Hero& player, Enemy& enemy, BattleContext& ctx, int code,
 
     int reqAp = apCost(baseAp, apMult);
     int reqMp = (player.hClass == HeroClass::Mage) ? (code == 3 ? 4 : 2) : ((player.hClass == HeroClass::DarkKnight && code != 2) ? 2 : (player.hClass == HeroClass::DarkKnight ? 1 : 0));
-    if (player.ap < reqAp) { log = RED + "Нужно " + to_string(reqAp) + " ОД!" + RESET; return false; }
-    if (player.mana < reqMp) { log = BLUE + "Нужно " + to_string(reqMp) + " MP!" + RESET; return false; }
+    if (player.ap < reqAp) { log = RED + trFmt("log_need_n_ap", {to_string(reqAp)}) + RESET; return false; }
+    if (player.mana < reqMp) { log = BLUE + trFmt("log_need_n_mp", {to_string(reqMp)}) + RESET; return false; }
     player.ap -= reqAp; player.mana -= reqMp;
 
     if (code == 4) {
         float hAmt = std::round(player.maxHp * 0.6f); player.hp = std::min(player.maxHp, player.hp + hAmt);
-        log = GREEN + BOLD + "Молитва жизни! Восстановлено +" + to_string((int)hAmt) + " HP!" + RESET;
+        log = GREEN + BOLD + trFmt("log_life_prayer", {to_string((int)hAmt)}) + RESET;
         return false;
     }
     if (code == 2 && (player.hClass == HeroClass::DarkKnight || player.hClass == HeroClass::Legionnaire)) {
         ctx.shieldReduction = std::max(ctx.shieldReduction, 0.50f);
-        log = CYAN + BOLD + "Защитная стойка! Входящий урон снижен на 50%." + RESET;
+        log = CYAN + BOLD + tr("log_def_stance") + RESET;
         return false;
     }
 
@@ -313,10 +310,9 @@ bool executeClassSkill(Hero& player, Enemy& enemy, BattleContext& ctx, int code,
     if (code == 3 && (player.hClass == HeroClass::Warrior || player.hClass == HeroClass::DarkKnight))
         player.hp = std::min(player.maxHp, player.hp + std::round(d * 0.35f));
     pop = (code == 3 || crit ? "CRIT -" : "-") + to_string((int)d) + "!";
-    log = MAGENTA + BOLD + "Способность применена! Нанесено " + to_string((int)d) + " урона!" + RESET;
+    log = MAGENTA + BOLD + trFmt("log_skill_hit", {to_string((int)d)}) + RESET;
     return true;
 }
-
 
 int getHeroTotalDodge(const Hero& player, const BattleContext& ctx) {
     int base = (player.hClass == HeroClass::Rogue) ? 20 : 0;
@@ -332,7 +328,6 @@ void onHeroTurnEnd(Hero& player, BattleContext& ctx) {
     if (canRegenMana && player.mana < player.maxMana)
         player.mana = std::min(player.maxMana, player.mana + 1);
 }
-
 
 vector<string> getHeroExplorationArt(HeroClass hClass) {
     if (hClass == HeroClass::Warrior) return {
@@ -387,7 +382,7 @@ vector<string> getHeroExplorationArt(HeroClass hClass) {
         "      ||   || \\ \\  ",
         "     [==] [==] \\/  "
     };
-    return {
+    if (hClass == HeroClass::Legionnaire) return {
         "       .---.       ",
         "   ^  /_____\\      ",
         "   \\\\| [===] |     ",
@@ -416,99 +411,37 @@ vector<string> getHeroExplorationArt(HeroClass hClass) {
 }
 
 string getGeneralPassiveName(int id) {
-    if (id == 1) return "Здоровое тело";
-    if (id == 2) return "Зоркий глаз";
-    if (id == 3) return "Сильная рука";
-    if (id == 4) return "Тренированный боец";
-    return "Нет (пропущено)";
+    if (id >= 1 && id <= 4) return tr("gen_pas_" + to_string(id) + "_name");
+    return tr("passive_none_name");
 }
 
 string getGeneralPassiveDesc(int id) {
-    if (id == 1) return "+10% к макс. HP";
-    if (id == 2) return "+5% к шансу критического удара (CRT)";
-    if (id == 3) return "+10% к урону базовой атаки (ATC1)";
-    if (id == 4) return "+2 к макс. Очкам Действия (ОД)";
-    return "Без общего пассивного бонуса";
+    if (id >= 1 && id <= 4) return tr("gen_pas_" + to_string(id) + "_desc");
+    return tr("passive_gen_none_desc");
+}
+
+static string getClassPrefix(HeroClass hClass) {
+    if (hClass == HeroClass::Warrior)     return "war";
+    if (hClass == HeroClass::Rogue)       return "rog";
+    if (hClass == HeroClass::Mage)        return "mag";
+    if (hClass == HeroClass::DarkKnight)  return "dk";
+    if (hClass == HeroClass::Legionnaire) return "leg";
+    return "mrk";
 }
 
 string getClassPassiveName(HeroClass hClass, int id) {
-    if (id == 0) return "Нет (пропущено)";
-    if (hClass == HeroClass::Warrior) {
-        if (id == 1) return "Крепкая рука";
-        if (id == 2) return "Бывший маг";
-        if (id == 3) return "Мастер щита";
-        return "Крепкое тело";
-    }
-    if (hClass == HeroClass::Rogue) {
-        if (id == 1) return "Ловкость рук";
-        if (id == 2) return "Вёрткий тип";
-        if (id == 3) return "Карманник";
-        return "Теневой маг";
-    }
-    if (hClass == HeroClass::Mage) {
-        if (id == 1) return "Прошлое немага";
-        if (id == 2) return "Поспешное чтение";
-        if (id == 3) return "Стеклянная пушка";
-        return "Никудышный маг";
-    }
-    if (hClass == HeroClass::DarkKnight) {
-        if (id == 1) return "Чёрная кровь";
-        if (id == 2) return "Забытая клятва";
-        if (id == 3) return "Твёрдое намерение";
-        return "Тяжкий груз";
-    }
-    if (hClass == HeroClass::Legionnaire) {
-        if (id == 1) return "Выучка легиона";
-        if (id == 2) return "Лагерная тренировка";
-        if (id == 3) return "Память о походах";
-        return "Авангард Империи";
-    }
-    if (id == 1) return "Глаз намётан";
-    if (id == 2) return "Контуженный";
-    if (id == 3) return "Стрельба от бедра";
-    return "Уклонист";
+    if (id < 1 || id > 4) return tr("passive_none_name");
+    return tr(getClassPrefix(hClass) + "_pas_" + to_string(id) + "_name");
 }
 
 string getClassPassiveDesc(HeroClass hClass, int id) {
-    if (id == 0) return "Без классового пассивного бонуса";
-    if (hClass == HeroClass::Warrior) {
-        if (id == 1) return "Базовая атака (ATC1) +5% урона";
-        if (id == 2) return "Открывает запас маны (MP = 40% от ОД, минимум 2 MP)";
-        if (id == 3) return "Эффективность блока щитом (SHLD) +5%";
-        return "Пассивная броня (ARMOR) +10%";
-    }
-    if (hClass == HeroClass::Rogue) {
-        if (id == 1) return "+5% к меткости (МТК)";
-        if (id == 2) return "+10% к уклонению (УКЛ)";
-        if (id == 3) return "+10% золота с врагов и доп. находки в сундуках";
-        return "Даёт ману (+40%/ОД), но -2 макс. ОД";
-    }
-    if (hClass == HeroClass::Mage) {
-        if (id == 1) return "+4 макс. ОД, -20% макс. MP";
-        if (id == 2) return "Заклинания стоят -20% ОД, но -20% урона";
-        if (id == 3) return "Урон заклинаний +20%, +2 ОД, но -60% макс. HP";
-        return "-80% макс. MP, +4 ОД, +40% HP, атака посохом +50%";
-    }
-    if (hClass == HeroClass::DarkKnight) {
-        if (id == 1) return "+10% вампиризм от атак, но получаемый урон x1.5";
-        if (id == 2) return "+2 макс. ОД, но -50% макс. MP";
-        if (id == 3) return "+10% макс. HP, но -20% макс. ОД";
-        return "+10% макс. MP, -2 ОД, открывает автореген маны";
-    }
-    if (hClass == HeroClass::Legionnaire) {
-        if (id == 1) return "+5% МТК, +5% CRT, базовая атака +1 ОД урона/бонус";
-        if (id == 2) return "+2 макс. ОД";
-        if (id == 3) return "-50% стоимости ОД на классовые умения";
-        return "+10% к макс. HP";
-    }
-    if (id == 1) return "+10% МТК, +10% CRT, но -2 макс. ОД";
-    if (id == 2) return "-20% МТК, +20% ОД, +20% брони (ARMOR)";
-    if (id == 3) return "-5% МТК, +5% CRT, дальний выстрел стоит -50% ОД";
-    return "+20% к уклонению (УКЛ)";
+    if (id < 1 || id > 4) return tr("passive_cls_none_desc");
+    return tr(getClassPrefix(hClass) + "_pas_" + to_string(id) + "_desc");
 }
+
 void chooseHeroPassives(Hero& player) {
     auto pickMenu = [&](const string& title, bool isGeneral) -> int {
-        int sel = 0; // 0..3 = пассивки 1..4, 4 = пропустить
+        int sel = 0;
         clearScreen();
         while (true) {
             cout << "\033[H\033[?25l" << endl;
@@ -522,8 +455,8 @@ void chooseHeroPassives(Hero& player) {
             printCentered("┌──────────────────────────────────────────────────────────────────────────────┐");
             for (int i = 0; i < 5; i++) {
                 int id = (i < 4) ? (i + 1) : 0;
-                string name = (i == 4) ? "Пропустить" : (isGeneral ? getGeneralPassiveName(id) : getClassPassiveName(player.hClass, id));
-                string desc = (i == 4) ? "Продолжить без выбора" : (isGeneral ? getGeneralPassiveDesc(id) : getClassPassiveDesc(player.hClass, id));
+                string name = (i == 4) ? tr("passive_skip_name") : (isGeneral ? getGeneralPassiveName(id) : getClassPassiveName(player.hClass, id));
+                string desc = (i == 4) ? tr("passive_skip_desc") : (isGeneral ? getGeneralPassiveDesc(id) : getClassPassiveDesc(player.hClass, id));
                 string label = to_string(i + 1) + ". " + name + " — " + desc;
                 string row = (i == sel) ? ("│ " + GREEN + BOLD + "► [ " + label + " ]" + RESET) : ("│     " + label);
                 int rPad = std::max(0, 78 - getVisibleLength(row) - 1);
@@ -531,7 +464,7 @@ void chooseHeroPassives(Hero& player) {
             }
             printCentered("└──────────────────────────────────────────────────────────────────────────────┘");
             cout << endl;
-            printCentered(YELLOW + "Управление: [↑/↓] или [1-5] — выбор, [Enter] — подтвердить" + RESET);
+            printCentered(YELLOW + tr("passive_controls") + RESET);
 
             MenuKey k = readMenuKey();
             if (k == MenuKey::Up)   sel = (sel + 4) % 5;
@@ -545,15 +478,13 @@ void chooseHeroPassives(Hero& player) {
         }
     };
 
-    player.generalPassive = pickMenu("ВЫБЕРИТЕ ОБЩЕЕ ПАССИВНОЕ УМЕНИЕ", true);
-    player.classPassive   = pickMenu("ВЫБЕРИТЕ КЛАССОВОЕ ПАССИВНОЕ УМЕНИЕ", false);
+    player.generalPassive = pickMenu(tr("passive_gen_header"), true);
+    player.classPassive   = pickMenu(tr("passive_cls_header"), false);
 
-    // 1. Применяем общие пассивные статы
     if (player.generalPassive == 1) player.maxHp = std::max(1.0f, std::round(player.maxHp * 1.10f));
     else if (player.generalPassive == 2) player.baseCrit += 5;
     else if (player.generalPassive == 4) player.maxAp += 2;
 
-    // 2. Применяем классовые пассивные статы
     if (player.hClass == HeroClass::Warrior) {
         if (player.classPassive == 2) player.maxMana = std::max(2, (int)std::round(player.maxAp * 0.40f));
         else if (player.classPassive == 4) player.baseArmor += 0.10f;
@@ -584,33 +515,3 @@ void chooseHeroPassives(Hero& player) {
     player.ap = player.maxAp;
     player.mana = player.maxMana;
 }
-
-
-
-
-
-
-/* Пример оружия, если всё-таки решу его добавить. Была попытка, но слишком меного пришлось переписывать и я запутался с кодом. Так же, по-моему мнению, а я могу ошибаться - усложняет игру.
-
-
-    // 1. МОЛОТ КУЗНЕЦА (эталон двуручного оружия с разбросом урона и сильным ударом)
-    if (id == 1) {
-        return {
-            1, "Молот Кузнеца", WeaponHand::TwoHanded,
-            12, 14, // Урон: 12-14
-            2,      // ОД: 2 (обычный удар)
-            4,      // ОД: 4 (сильный удар)
-            1.85f,  // Множитель сильного удара
-            0.0f,   // Блок щитом (0% для оружия)
-            30,     // Цена продажи: 30g
-            {
-                " .____. ",
-                " |____| ",
-                "   ||   ",
-                "   ||   ",
-                "   ||   ",
-                "   ()   "
-            }
-        };
-    }
-*/
