@@ -37,11 +37,14 @@ bool saveGame(int slotIndex, const Hero& player, const vector<Room>& rooms, int 
     file << player.generalPassive << " " << player.classPassive << " "
          << player.baseCrit << " " << player.baseAccuracy << " "
          << player.baseDodge << " " << player.baseArmor << "\n";
-
-    file << currentRoom << " " << rooms.size() << "\n";
+    file << player.blacksmithState << " " << player.blacksmithRoomIndex << " "
+         << player.blacksmithRelation << " " << player.blacksmithHammerRelic << " "
+         << player.blacksmithQuestAccepted << " " << player.blacksmithQuestDone << " "
+         << player.traderMurderState << " " << player.healerMurderState << " "
+         << player.fenceMurderState << "\n";
+             file << currentRoom << " " << rooms.size() << "\n";
     for (const Room& r : rooms) {
-        file << r.title << "\n";
-        file << r.description << "\n";
+        file << r.title << "\n" << r.description << "\n";
         file << r.isBossRoom << " " << r.cleared << " " << r.hasTrader << " " << r.discovered << "\n";
         file << r.floor << " " << r.gridX << " " << r.gridY << "\n";
         file << r.armorReward << " " << r.armsReward << "\n";
@@ -59,6 +62,9 @@ bool saveGame(int slotIndex, const Hero& player, const vector<Room>& rooms, int 
         }
     }
     file.close();
+
+
+
     return true;
 }
 
@@ -89,10 +95,18 @@ bool loadGame(int slotIndex, Hero& player, vector<Room>& rooms, int& currentRoom
     file >> player.generalPassive >> player.classPassive
          >> player.baseCrit >> player.baseAccuracy
          >> player.baseDodge >> player.baseArmor;
+    if (!(file >> player.blacksmithState >> player.blacksmithRoomIndex
+               >> player.blacksmithRelation >> player.blacksmithHammerRelic
+               >> player.blacksmithQuestAccepted >> player.blacksmithQuestDone
+               >> player.traderMurderState >> player.healerMurderState
+               >> player.fenceMurderState)) {
+        file.clear();
+    }
 
     size_t totalRooms = 0;
     file >> currentRoom >> totalRooms;
     file.ignore();
+
 
     rooms.clear();
     for (size_t i = 0; i < totalRooms; i++) {

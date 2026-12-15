@@ -107,7 +107,7 @@ struct Hero {
     int stashLockpicks = 0;
     int stashStolenGoods = 0;
 
-        // Пассивные умения (0 = пропущено, 1..4 = номер умения)
+    // Пассивные умения (0 = пропущено, 1..4 = номер умения)
     int generalPassive = 0;
     int classPassive = 0;
     int baseCrit = 0;       // Базовый шанс крита (%)
@@ -115,9 +115,17 @@ struct Hero {
     int baseDodge = 0;      // Бонус уклонения (%)
     float baseArmor = 0.0f; // Базовая броня / снижение урона (0.10 = 10%)
 
-
+    // Квестовая ветка Кузнеца [K] и реакция NPC в хабе
+    int blacksmithState = 0;         // 0=не встречен, 1=в хабе (+), 2=в хабе (-), 3=убит в данже, 4=убит в хабе
+    int blacksmithRoomIndex = -1;    // Комната первой встречи
+    int blacksmithRelation = 0;      // +1=помог, -1=не вмешался, 0=нейтрал
+    bool blacksmithHammerRelic = false; // Трофей: Молот Кузнеца
+    bool blacksmithQuestAccepted = false;
+    bool blacksmithQuestDone = false;
+    int traderMurderState = 0;       // 0=жив, 1=соврал, 2=сбежал от угроз, 3=убит
+    int healerMurderState = 0;       // 0=норма, 1=соврал, 2=запугана, 3=убита
+    int fenceMurderState = 0;        // 0=норма, 1=соврал, 2=убит
 };
-
 
 
 

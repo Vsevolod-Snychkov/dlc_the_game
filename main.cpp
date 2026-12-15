@@ -314,6 +314,8 @@ int main() {
             }
 
             checkRelicRoomEvent(rooms, currentRoom, player, roomMessage);
+            handleBlacksmithDungeonEvent(rooms, currentRoom, player, roomMessage);
+
 
             if (rooms[currentRoom].hasTrader) {
                 int hubSlot = 0;
@@ -327,7 +329,7 @@ int main() {
 
                     vector<string> titles = {
                         tr("hub_t0"), player.healerSaved ? tr("hub_t1_ok") : tr("hub_t1_no"),
-                        tr("hub_t2"), tr("hub_t3"), tr("hub_t4"), tr("hub_t5"),
+                        ((player.blacksmithState == 1 || player.blacksmithState == 2) ? tr("hub_t2_ok") : tr("hub_t2")), tr("hub_t3"), tr("hub_t4"), tr("hub_t5"),
                         trFmt("hub_t6", {to_string(rooms[currentRoom].exits[0] + 1), rooms[rooms[currentRoom].exits[0]].title})
                     };
                     bool hasQuest = (player.goldSpent >= 45 && !player.relicQuestAccepted && !player.hasUltimate)
@@ -368,13 +370,32 @@ int main() {
                     } else if (hk != MenuKey::Enter) continue;
 
                     cout << "\033[?25h";
-                    if (hubSlot == 0) { interactWithTrader(player, rooms); roomMessage = YELLOW + tr("hub_left_trd") + RESET; clearScreen(); }
-                    else if (hubSlot == 1) {
-                        if (player.healerSaved) { player.hp = player.maxHp; player.mana = player.maxMana; roomMessage = GREEN + BOLD + tr("hub_heal_ok") + RESET; }
-                        else roomMessage = YELLOW + tr("hub_heal_no") + RESET;
-                    } else if (hubSlot == 2) roomMessage = RED + tr("hub_forge_msg") + RESET;
+                                        if (hubSlot == 0) {
+                        if (handleTraderBlacksmithMurder(player, rooms, currentRoom, roomMessage)) {
+                            interactWithTrader(player, rooms);
+                            roomMessage = YELLOW + tr("hub_left_trd") + RESET;
+                        }
+                        clearScreen();
+                    } else if (hubSlot == 1) {
+                        interactWithCampHealer(player, rooms, currentRoom, roomMessage);
+                        clearScreen();
+                    } else if (hubSlot == 2) {
+                        interactWithBlacksmith(player, rooms, currentRoom, roomMessage);
+                        clearScreen();
+                    }
                     else if (hubSlot == 3) roomMessage = MAGENTA + tr("hub_obelisk_msg") + RESET;
-                    else if (hubSlot == 4) { interactWithFence(player); roomMessage = GREEN + tr("hub_left_fence") + RESET; clearScreen(); }
+                    else if (hubSlot == 4) {
+                        if (player.fenceMurderState == 2) { roomMessage = RED + tr("fnc_dead_msg") + RESET; }
+                        else {
+                            if (player.blacksmithState >= 3 && player.fenceMurderState == 0) {
+                                int fa = showDialog(tr("fnc_title"), GREEN, { ".-----.", "/ /   \\ \\", "| | o o | |", "\\ \\_-_/ /", ".-'-----'-.", "/ |  [V]  | \\" }, { tr("trd_bs_ask_1") }, { tr("fnc_bs_confess"), tr("fnc_bs_lie"), RED + tr("fnc_bs_kill") + RESET });
+                                if (fa == 2) { if (startBattle(rooms, currentRoom, player, Enemy(tr("fnc_title"), 80, 15, 60, 25))) { player.fenceMurderState = 2; roomMessage = RED + BOLD + tr("fnc_bs_killed") + RESET; } clearScreen(); continue; }
+                                player.fenceMurderState = 1;
+                            }
+                            interactWithFence(player); roomMessage = GREEN + tr("hub_left_fence") + RESET;
+                        }
+                        clearScreen();
+                    }
                     else if (hubSlot == 5) roomMessage = CYAN + tr("hub_niche_msg") + RESET;
                     else if (hubSlot == 6) { currentRoom = rooms[currentRoom].exits[0]; roomMessage = CYAN + trFmt("hub_go_dung", {rooms[currentRoom].title}) + RESET; break; }
                 }

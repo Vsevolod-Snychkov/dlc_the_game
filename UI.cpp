@@ -357,14 +357,21 @@ void drawHubScene(const Hero& player, int selectedSlot) {
     vector<vector<string>> s(6, vector<string>(4, "                 "));
     vector<string> baseColor = { YELLOW, BLUE, RED, MAGENTA, GREEN, CYAN };
 
-    if (player.goldSpent < 45) s[0] = { "        ( )      ", "  (o)  (   )     ", " /|T|\\  ***  [ ] ", "_/___\\_______[_]_" };
+       if (player.traderMurderState >= 2) {
+        baseColor[0] = RED;
+        s[0] = { "                 ", "    . . .        ", "   x  *  x   [ ] ", "__/_______\\__[_]_" };
+    } else if (player.goldSpent < 45) s[0] = { "        ( )      ", "  (o)  (   )     ", " /|T|\\  ***  [ ] ", "_/___\\_______[_]_" };
     else if (player.goldSpent < 90) s[0] = { "  .-----------.  ", tr("hub_shop_sign_2"), " | (o)    [ ]  | ", "_|_/|\\____[_]__|_" };
     else s[0] = { "  .==[ $$$ ]==.  ", tr("hub_shop_sign_3"), " |[$$] (o) [$$$]|", "_|___/T|\\_______|" };
 
-    if (player.healerSaved) { baseColor[1] = GREEN; s[1] = { "    *  .+.  *    ", "  (o) [===]      ", " /|+|[=====]     ", "_/_|_[_____]_____" }; }
+    if (player.healerMurderState == 3) { baseColor[1] = RED; s[1] = { "       x x       ", "      [===]      ", "     [=====]     ", "_____[_____]_____" }; }
+    else if (player.healerSaved) { baseColor[1] = GREEN; s[1] = { "    *  .+.  *    ", "  (o) [===]      ", " /|+|[=====]     ", "_/_|_[_____]_____" }; }
     else s[1] = { "       . .       ", "      [===]      ", "     [=====]     ", "_____[_____]_____" };
 
-    s[2] = { "      _____      ", "     |     |  _  ", "     | [K] | [T] ", "_____|_____|__|_ " };
+    if (player.blacksmithState == 1 || player.blacksmithState == 2) {
+        baseColor[2] = YELLOW;
+        s[2] = { "      _____      ", "  (o)| *^* |  _  ", " /|K|| ### | [T] ", "_/_|_|_____|__|_ " };
+    } else s[2] = { "      _____      ", "     |     |  _  ", "     | [K] | [T] ", "_____|_____|__|_ " };
     s[3] = { "       /\\        ", "      |  |       ", "      |[M]|      ", "______|__|_______" };
     s[4] = { "     .-----.     ", "     |#|[V]|     ", "     |#|   |     ", "_____|#|___|_____" };
     s[5] = { "                 ", "         .       ", "       .oOo.     ", "______(_____)____" };

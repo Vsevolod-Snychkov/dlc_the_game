@@ -4,6 +4,7 @@
 #include "Localization.h"
 #include <iostream>
 #include <algorithm>
+#include <cmath>
 #include "classes/ClassManager.h"
 
 using namespace std;
@@ -254,3 +255,118 @@ void interactWithFence(Hero& player) {
         }
     }
 }
+
+static const vector<string> PORTRAIT_BLACKSMITH = {
+    "  .-------.  ",
+    " /  _   _  \\ ",
+    "|  (o) (o)  |",
+    " \\  [===]  / ",
+    ".-'-------'-.",
+    "/ |  [K]  | \\"
+};
+
+void handleBlacksmithDungeonEvent(const vector<Room>& rooms, int currentRoom, Hero& player, string& roomMessage) {
+    if (player.blacksmithState != 0 || currentRoom != player.galleryStartIndex) return;
+    int act = showDialog(tr("bs_title"), YELLOW, PORTRAIT_BLACKSMITH, { tr("bs_intro_1"), tr("bs_intro_2") }, { tr("bs_opt_ignore"), GREEN + tr("bs_opt_help") + RESET });
+    if (act <= 0) {
+        player.blacksmithRelation = -1;
+        int sub = showDialog(tr("bs_title"), RED, PORTRAIT_BLACKSMITH, { tr("bs_ign_1"), tr("bs_ign_2") }, { RED + tr("bs_opt_1_1") + RESET, YELLOW + tr("bs_opt_1_2") + RESET });
+        if (sub == 0) {
+            player.blacksmithState = 3; player.gold += 50; player.blacksmithHammerRelic = true;
+            roomMessage = RED + BOLD + tr("bs_1_1_msg") + RESET;
+            showDialog(tr("bs_title"), RED, PORTRAIT_BLACKSMITH, { tr("bs_1_1_msg") }, { tr("bs_cont") });
+        } else {
+            player.blacksmithState = 2; roomMessage = YELLOW + tr("bs_2_1_msg") + RESET;
+            showDialog(tr("bs_title"), YELLOW, PORTRAIT_BLACKSMITH, { tr("bs_1_2_1"), tr("bs_1_2_2") }, { tr("bs_cont") });
+        }
+        return;
+    }
+    if (!startBattle(rooms, currentRoom, player, Enemy(tr("bs_help_en"), 52, 12, 20, 10))) return;
+    int sub = showDialog(tr("bs_title"), GREEN, PORTRAIT_BLACKSMITH, { tr("bs_hlp_1"), tr("bs_hlp_2") }, { GREEN + tr("bs_opt_2_1") + RESET, RED + tr("bs_opt_2_2") + RESET });
+    if (sub == 0) {
+        player.blacksmithState = 1; player.blacksmithRelation = 1; player.gold += 50;
+        roomMessage = GREEN + BOLD + tr("bs_2_1_msg") + RESET;
+        showDialog(tr("bs_title"), GREEN, PORTRAIT_BLACKSMITH, { tr("bs_2_1_msg") }, { tr("bs_cont") });
+    } else {
+        if (startBattle(rooms, currentRoom, player, Enemy(tr("bs_boss_en"), 85, 16, 50, 5))) {
+            player.blacksmithState = 3; player.blacksmithRelation = -1; player.blacksmithHammerRelic = true;
+            roomMessage = RED + BOLD + tr("bs_2_2_msg") + RESET;
+            showDialog(tr("bs_title"), RED, PORTRAIT_BLACKSMITH, { tr("bs_2_2_msg") }, { tr("bs_cont") });
+        }
+    }
+}
+
+void interactWithBlacksmith(Hero& player, const vector<Room>& rooms, int currentRoom, string& roomMessage) {
+    if (player.blacksmithState == 0) { roomMessage = RED + tr("hub_forge_msg") + RESET; return; }
+    if (player.blacksmithState >= 3) { roomMessage = RED + tr("bs_camp_dead_1") + RESET; return; }
+    string status = "";
+    while (true) {
+        float mult = (player.blacksmithRelation > 0) ? 0.90f : ((player.blacksmithRelation < 0) ? 1.10f : 1.0f);
+        int wPrice = std::max(1, (int)std::round((15 + player.weaponBuys * 12) * mult));
+        int aPrice = std::max(1, (int)std::round((15 + player.armorBuys * 10) * mult));
+        vector<string> sp = (player.blacksmithRelation >= 0) ? vector<string>{tr("bs_camp_good_1"), tr("bs_camp_good_2")}
+                                                            : vector<string>{tr("bs_camp_bad_1"), tr("bs_camp_bad_2")};
+        vector<string> opts = { trFmt("bs_opt_sharpen", {to_string(wPrice)}), trFmt("bs_opt_armor", {to_string(aPrice)}) };
+        vector<int> codes = { 1, 2 };
+        if (player.blacksmithRelation < 0) { opts.push_back(YELLOW + tr("bs_opt_apologize") + RESET); codes.push_back(3); }
+        else if (!player.blacksmithQuestDone) { opts.push_back(CYAN + tr("bs_opt_quest") + RESET); codes.push_back(4); }
+        opts.push_back(RED + tr("bs_opt_kill_camp") + RESET); codes.push_back(5);
+        opts.push_back(tr("bs_opt_leave")); codes.push_back(0);
+        int sel = showDialog(tr("bs_camp_title"), YELLOW, PORTRAIT_BLACKSMITH, sp, opts, status);
+        if (sel <= -1 || codes[sel] == 0) { roomMessage = YELLOW + tr("bs_opt_leave") + RESET; return; }
+        int c = codes[sel];
+        if (c == 1) {
+            if (player.gold < wPrice) status = RED + trFmt("bs_no_gold", {to_string(wPrice)}) + RESET;
+            else { player.gold -= wPrice; player.weaponBuys++; player.dmg += 3; status = GREEN + trFmt("bs_sharpen_ok", {to_string(wPrice)}) + RESET; }
+        } else if (c == 2) {
+            if (player.gold < aPrice) status = RED + trFmt("bs_no_gold", {to_string(aPrice)}) + RESET;
+            else { player.gold -= aPrice; player.armorBuys++; player.maxHp += 12; player.hp = player.maxHp; status = GREEN + trFmt("bs_armor_ok", {to_string(aPrice)}) + RESET; }
+        } else if (c == 3) { player.blacksmithRelation = 0; player.blacksmithState = 1; status = GREEN + tr("bs_apologize_ok") + RESET; }
+        else if (c == 4) {
+            if (rooms.size() > 10 && rooms[10].cleared) { player.blacksmithQuestDone = true; player.dmg += 4; player.maxHp += 15; player.hp = player.maxHp; status = GREEN + BOLD + tr("bs_quest_done") + RESET; }
+            else { player.blacksmithQuestAccepted = true; status = CYAN + tr("bs_quest_txt") + RESET; }
+        } else if (c == 5) {
+            if (startBattle(rooms, currentRoom, player, Enemy(tr("bs_boss_en"), 85, 16, 50, 5))) {
+                player.blacksmithState = 4; player.blacksmithHammerRelic = true;
+                roomMessage = RED + BOLD + tr("bs_camp_killed") + RESET;
+            }
+            return;
+        }
+    }
+}
+
+
+bool handleTraderBlacksmithMurder(Hero& player, const vector<Room>& rooms, int currentRoom, string& roomMessage) {
+    if (player.traderMurderState >= 2) { roomMessage = RED + tr("trd_dead_msg") + RESET; return false; }
+    if (player.blacksmithState < 3 || player.traderMurderState == 1) return true;
+    int act = showDialog(tr("trd_shop_title"), YELLOW, PORTRAIT_TRADER, { tr("trd_bs_ask_1"), tr("trd_bs_ask_2") }, { RED + tr("trd_bs_confess") + RESET, tr("trd_bs_lie") });
+    if (act == 1) { player.traderMurderState = 1; return true; }
+    int sub = showDialog(tr("trd_shop_title"), RED, PORTRAIT_TRADER, { tr("trd_bs_c_1") }, { RED + tr("trd_bs_c_opt1") + RESET, YELLOW + tr("trd_bs_c_opt2") + RESET });
+    if (sub == 0) {
+        if (startBattle(rooms, currentRoom, player, Enemy(tr("trd_trd_boss"), 95, 17, 100, 15))) { player.traderMurderState = 3; roomMessage = RED + BOLD + tr("trd_killed_msg") + RESET; }
+    } else {
+        player.traderMurderState = 2; player.gold += 50; player.potions += 2; player.bombs += 2; player.lockpicks += 2;
+        roomMessage = YELLOW + BOLD + tr("trd_threat_msg") + RESET;
+    }
+    return false;
+}
+
+void interactWithCampHealer(Hero& player, const vector<Room>& rooms, int currentRoom, string& roomMessage) {
+    if (player.healerMurderState == 3) { roomMessage = RED + tr("hl_dead_msg") + RESET; return; }
+    if (!player.healerSaved) { roomMessage = YELLOW + tr("hub_heal_no") + RESET; return; }
+    if (player.blacksmithState >= 3 && player.healerMurderState == 0) {
+        int act = showDialog(tr("hl_title"), CYAN, PORTRAIT_HEALER, { tr("hl_bs_ask_1") }, { YELLOW + tr("hl_bs_threat") + RESET, RED + tr("hl_bs_kill") + RESET });
+        if (act == 0) {
+            player.healerMurderState = 2; player.hp = player.maxHp; player.maxHp += 3; player.hp += 3;
+            if (player.maxMana > 0) { player.maxMana += 3; player.mana = player.maxMana; }
+            roomMessage = GREEN + BOLD + tr("hl_bs_threat_ok") + RESET;
+        } else if (startBattle(rooms, currentRoom, player, Enemy(tr("hl_spk"), 70, 14, 40, 20))) {
+            player.healerMurderState = 3; roomMessage = RED + BOLD + tr("hl_bs_killed") + RESET;
+        }
+        return;
+    }
+    player.hp = player.maxHp; player.mana = player.maxMana;
+    roomMessage = GREEN + BOLD + tr("hub_heal_ok") + RESET;
+}
+
+

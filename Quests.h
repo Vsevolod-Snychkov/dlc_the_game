@@ -16,3 +16,11 @@ void checkRelicRoomEvent(const vector<Room>& rooms, int currentRoom, Hero& playe
 
 // Взаимодействие со Скупщиком скраденного у Теневой решётки [V]
 void interactWithFence(Hero& player);
+
+void handleBlacksmithDungeonEvent(const vector<Room>& rooms, int currentRoom, Hero& player, string& roomMessage);
+
+void interactWithBlacksmith(Hero& player, const vector<Room>& rooms, int currentRoom, string& roomMessage);
+
+bool handleTraderBlacksmithMurder(Hero& player, const vector<Room>& rooms, int currentRoom, string& roomMessage);
+void interactWithCampHealer(Hero& player, const vector<Room>& rooms, int currentRoom, string& roomMessage);
+
